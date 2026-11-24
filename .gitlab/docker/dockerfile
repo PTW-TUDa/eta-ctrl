@@ -13,6 +13,7 @@ ARG POETRY_VERSION=2.5.2
 # Environment variables
 ENV APP_PATH="/usr/src/app" \
     POETRY_HOME="/usr/local/poetry" \
+    VIRTUAL_ENV="/opt/eta-ctrl" \
     POETRY_CACHE_DIR="/root/.cache/pypoetry" \
     POETRY_NO_INTERACTION=1 \
     POETRY_VIRTUALENVS_CREATE=false \
@@ -21,7 +22,7 @@ ENV APP_PATH="/usr/src/app" \
     PIP_DISABLE_PIP_VERSION_CHECK=on \
     PIP_DEFAULT_TIMEOUT=100
 
-ENV PATH="${POETRY_HOME}/bin:/root/.local/bin:${PATH}"
+ENV PATH="${VIRTUAL_ENV}/bin:${POETRY_HOME}/bin:${PATH}"
 
 WORKDIR ${APP_PATH}
 
@@ -29,7 +30,8 @@ RUN set -eux && \
     apt-get update && \
     apt-get install -y --no-install-recommends git make curl && \
     rm -rf /var/lib/apt/lists/* && \
-    python -m venv "${POETRY_HOME}" && \
+    /usr/local/bin/python -m venv "${POETRY_HOME}" && \
+    /usr/local/bin/python -m venv "${VIRTUAL_ENV}" && \
     "${POETRY_HOME}/bin/pip" install --no-cache-dir "poetry==${POETRY_VERSION}"
 
 COPY pyproject.toml poetry.lock LICENSE README.rst ${APP_PATH}/

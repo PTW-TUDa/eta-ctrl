@@ -250,7 +250,8 @@ Branches using the previous CI configuration continue to pull their existing
 
 The image build uses Poetry 2.5.2 and selects the CPU wheel at the PyTorch version in
 ``poetry.lock``. Poetry resolves the CPU source in the build container and
-``poetry sync --no-root`` installs the dependencies there. The jobs install the current
+``poetry sync --no-root`` installs the dependencies in a separate project environment.
+The jobs use that environment and install the current
 checkout with ``poetry install --only-root``. The checkout retains the committed
 ``pyproject.toml`` and ``poetry.lock``, including for package builds and publication.
 
