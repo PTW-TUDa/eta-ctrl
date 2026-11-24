@@ -48,7 +48,7 @@ Then install Poetry with pipx:
 
 .. code-block:: console
 
-    $ pipx install poetry==2.3.2
+    $ pipx install poetry==2.5.2
 
 
 .. note::
@@ -221,8 +221,8 @@ GitLab - CI/CD
 Your contribution via pull request can only be merged if the steps from the CI/CD are approved.
 The stages are:
 
-- *image-build*: build dependency images used by CI jobs
-- *setup*: verify project metadata and prepare dependency cache artifacts
+- *image-build*: build and publish the Python 3.11 and 3.12 images for this pipeline
+- *setup*: validate project metadata and the committed lockfile
 - *check*: verify the check-style
 - *test*: check all tests
 - *deploy*: verify correct documentation deploy
@@ -236,50 +236,39 @@ The directory *.gitlab/docker* contains the Dockerfile used to build the depende
 images for the CI/CD pipeline. These images are stored in **Packages & Registries >
 Container Registry** and are used by the GitLab jobs defined in *.gitlab-ci.yml*.
 
-The CI dependency images are tagged by Poetry and Python version, for example::
+Each pipeline builds its Python 3.11 and 3.12 dependency images before the setup and test
+jobs start. Kaniko reuses build layers from the separate ``ci-deps/cache`` repository.
+The two jobs use unique tags that include the pipeline IID. For example, pipeline
+IID 123 writes and uses these images::
 
-    git-reg.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-ctrl/poetry2.3.2:py3.11
-    git-reg.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-ctrl/poetry2.3.2:py3.12
+    git-reg.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-ctrl/ci-deps:py3.11-pipeline-123
+    git-reg.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-ctrl/ci-deps:py3.12-pipeline-123
 
-The images are normally built automatically by the GitLab CI job ``build-docker-images``.
-This job runs in the ``image-build`` stage and uses Kaniko to build and push the
-images without requiring Docker-in-Docker.
+Branches using the previous CI configuration continue to pull their existing
+``poetry2.3.2:py3.11`` and ``poetry2.3.2:py3.12`` images. Keep each pipeline's two
+``ci-deps`` tags available while its jobs may need to be retried.
 
-The job runs automatically on the default branch when one of the dependency image
-inputs changes:
+The image build uses Poetry 2.5.2 and selects the CPU wheel at the PyTorch version in
+``poetry.lock``. Poetry resolves the CPU source in the build container and
+``poetry sync --no-root`` installs the dependencies there. The jobs install the current
+checkout with ``poetry install --only-root``. The checkout retains the committed
+``pyproject.toml`` and ``poetry.lock``, including for package builds and publication.
 
-- ``poetry.lock``
-- ``pyproject.toml``
-- ``.gitlab/docker/dockerfile``
-- ``.gitlab-ci.yml``
+The setup job uses ``poetry check --lock --strict`` to check that the lockfile matches
+the declared dependencies. A new resolution can reorder equivalent platform markers.
+The image builds check that the dependency set can be installed and import the expected
+CPU wheel on both Python versions.
 
-Each supported Python version is built in a separate matrix job, so every Kaniko
-build runs in an isolated job container.
-
-If an image needs to be rebuilt manually, start the manual ``build-docker-images``
-jobs from the GitLab pipeline UI. This is the preferred fallback for normal
-maintenance.
-
-Manual local builds are still possible for debugging. First log in to the GitLab
-container registry:
-
-.. code-block:: console
-
-    $ docker login git-reg.ptw.maschinenbau.tu-darmstadt.de
-
-Then build an image locally, for example for Python 3.12:
+To debug a build locally, build an image under a local tag.
 
 .. code-block:: console
 
     $ docker build \
-        -t git-reg.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-ctrl/poetry2.3.2:py3.12 \
+        -t eta-ctrl-ci-local:py3.12 \
         -f .gitlab/docker/dockerfile \
         --build-arg="PYTHON_VERSION=3.12" \
-        --build-arg="POETRY_VERSION=2.3.2" \
         .
 
-Push the image only if you intentionally want to update the shared registry tag:
-
-.. code-block:: console
-
-    $ docker push git-reg.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-ctrl/poetry2.3.2:py3.12
+The build-and-push helpers in *.gitlab/docker* use ``ci-deps`` tags that start with
+``py3.11-manual-`` or ``py3.12-manual-``, followed by the commit ID. CI jobs use their
+pipeline tags.

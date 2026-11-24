@@ -8,10 +8,10 @@ NC="\033[0m" # No Color
 
 # Define the Python versions to build
 PYTHON_VERSIONS=("3.11" "3.12")
-POETRY_VERSION="2.3.2"
 DOCKERFILE_PATH=".gitlab/docker/dockerfile"
 REGISTRY_URL="git-reg.ptw.maschinenbau.tu-darmstadt.de"
 IMAGE_PATH="/eta-fabrik/public/eta-ctrl/"
+MANUAL_TAG="manual-$(git rev-parse --short=12 HEAD)" || exit 1
 
 docker login ${REGISTRY_URL}
 if [ $? -ne 0 ]; then
@@ -21,12 +21,12 @@ fi
 
 # Loop through each Python version and build/push the Docker image
 for PYTHON_VERSION in "${PYTHON_VERSIONS[@]}"; do
-    IMAGE_NAME="${REGISTRY_URL}${IMAGE_PATH}poetry${POETRY_VERSION}:py${PYTHON_VERSION}"
+    IMAGE_NAME="${REGISTRY_URL}${IMAGE_PATH}ci-deps:py${PYTHON_VERSION}-${MANUAL_TAG}"
 
     echo "Building and pushing Docker image for Python ${PYTHON_VERSION}..."
 
     # Build the Docker image
-    docker build -t ${IMAGE_NAME} -f ${DOCKERFILE_PATH} --build-arg="PYTHON_VERSION=${PYTHON_VERSION}" --build-arg="POETRY_VERSION=${POETRY_VERSION}" .
+    docker build -t "${IMAGE_NAME}" -f "${DOCKERFILE_PATH}" --build-arg="PYTHON_VERSION=${PYTHON_VERSION}" .
     if [ $? -ne 0 ]; then
         echo -e "${RED}Failed to build Docker image for Python ${PYTHON_VERSION}${NC}"
         exit 1

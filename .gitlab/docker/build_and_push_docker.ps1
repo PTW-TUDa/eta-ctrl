@@ -18,10 +18,13 @@ if (Test-Path $envFile) {
 
 # Define variables
 $PYTHON_VERSIONS = @("3.11", "3.12")
-$POETRY_VERSION = "2.3.2"
 $DOCKERFILE_PATH = ".gitlab/docker/dockerfile"
 $REGISTRY_URL = "git-reg.ptw.maschinenbau.tu-darmstadt.de"
 $IMAGE_PATH = "eta-fabrik/public/eta-ctrl/"
+$COMMIT = git rev-parse --short=12 HEAD
+if ($LASTEXITCODE -ne 0) {
+    exit 1
+}
 
 # Ensure DEPLOY_TOKEN is set
 if (-not $env:DEPLOY_TOKEN) {
@@ -30,8 +33,7 @@ if (-not $env:DEPLOY_TOKEN) {
 }
 
 # Log in to Docker registry
-$loginCommand = "echo $env:DEPLOY_TOKEN | docker login $REGISTRY_URL --username PRIVATE-TOKEN --password-stdin"
-Invoke-Expression $loginCommand
+$env:DEPLOY_TOKEN | docker login $REGISTRY_URL --username PRIVATE-TOKEN --password-stdin
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Failed to log in to the Docker registry."
     exit 1
@@ -39,21 +41,19 @@ if ($LASTEXITCODE -ne 0) {
 
 # Loop through Python versions and build/push images
 foreach ($PYTHON_VERSION in $PYTHON_VERSIONS) {
-    $IMAGE_NAME = "$REGISTRY_URL`/$IMAGE_PATH`poetry$POETRY_VERSION`:py$PYTHON_VERSION"
+    $IMAGE_NAME = "$REGISTRY_URL/${IMAGE_PATH}ci-deps:py$PYTHON_VERSION-manual-$COMMIT"
 
     Write-Host "Building and pushing Docker image for Python $PYTHON_VERSION..."
 
     # Build Docker image
-    $buildCommand = "docker build -t $IMAGE_NAME -f $DOCKERFILE_PATH --build-arg PYTHON_VERSION=$PYTHON_VERSION --build-arg POETRY_VERSION=$POETRY_VERSION ."
-    Invoke-Expression $buildCommand
+    docker build -t $IMAGE_NAME -f $DOCKERFILE_PATH --build-arg "PYTHON_VERSION=$PYTHON_VERSION" .
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Failed to build Docker image for Python $PYTHON_VERSION"
         exit 1
     }
 
     # Push Docker image
-    $pushCommand = "docker push $IMAGE_NAME"
-    Invoke-Expression $pushCommand
+    docker push $IMAGE_NAME
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Failed to push Docker image for Python $PYTHON_VERSION"
         exit 1

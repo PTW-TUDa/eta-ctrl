@@ -8,7 +8,7 @@ ARG PYTHON_VERSION=3.12
 # Bullseye LTS ended in August 2026; use Bookworm for supported APT repositories.
 FROM python:${PYTHON_VERSION}-slim-bookworm
 
-ARG POETRY_VERSION=2.3.2
+ARG POETRY_VERSION=2.5.2
 
 # Environment variables
 ENV APP_PATH="/usr/src/app" \
@@ -28,17 +28,18 @@ WORKDIR ${APP_PATH}
 RUN set -eux && \
     apt-get update && \
     apt-get install -y --no-install-recommends git make curl && \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* && \
+    python -m venv "${POETRY_HOME}" && \
+    "${POETRY_HOME}/bin/pip" install --no-cache-dir "poetry==${POETRY_VERSION}"
 
 COPY pyproject.toml poetry.lock LICENSE README.rst ${APP_PATH}/
-COPY eta_ctrl ${APP_PATH}/eta_ctrl/
 
-
-# Install poetry and dependencies
-RUN curl -sSL https://install.python-poetry.org | POETRY_VERSION=${POETRY_VERSION} python3 - && \
-    # Remove torch and add torch+cpu because nvidia packages (cuda) are not needed
-    poetry remove torch --lock && \
+# Resolve the CPU wheel at the version selected in the committed lockfile.
+RUN set -eux && \
+    poetry check --lock --strict && \
+    torch_version="$(python -c 'import tomllib; print(next(p["version"] for p in tomllib.load(open("poetry.lock", "rb"))["package"] if p["name"] == "torch"))')" && \
     poetry source add --priority explicit pytorch_cpu https://download.pytorch.org/whl/cpu && \
-    poetry add --source pytorch_cpu torch==2.4.0 && \
-    poetry sync && \
-    rm -rf ${APP_PATH}/* ${POETRY_CACHE_DIR}/*
+    poetry add --lock --source pytorch_cpu "torch==${torch_version}+cpu" && \
+    poetry sync --no-root && \
+    python -c 'import sys, torch; assert torch.__version__ == sys.argv[1] and torch.version.cuda is None' "${torch_version}+cpu" && \
+    rm -rf "${APP_PATH}"/* "${POETRY_CACHE_DIR}"/* "${PIP_CACHE_DIR}"/*

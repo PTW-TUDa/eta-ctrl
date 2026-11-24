@@ -1,6 +1,5 @@
 
 build-docker-images:
-  # Build dependency images before setup jobs pull ${REGISTRY_IMAGE} after dependency image inputs change.
   stage: image-build
   image:
     name: gcr.io/kaniko-project/executor:debug
@@ -15,18 +14,6 @@ build-docker-images:
   variables:
     DOCKERFILE_PATH: ".gitlab/docker/dockerfile"
     CONTEXT: "$CI_PROJECT_DIR"
-
-  rules:
-    # Only run automatically on the default branch when dependency image inputs change.
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes:
-        - poetry.lock
-        - pyproject.toml
-        - .gitlab/docker/dockerfile
-        - .gitlab-ci.yml
-    # Or run manually from GitLab UI.
-    - when: manual
-      allow_failure: true
 
   before_script:
     - mkdir -p /kaniko/.docker
@@ -43,7 +30,8 @@ build-docker-images:
       EOF
 
   script:
-    - IMAGE_NAME="${REGISTRY_IMAGE}:py${PYTHON_VERSION}"
+    # Each pipeline builds the two tags that its later stages pull.
+    - IMAGE_NAME="${CI_IMAGE_REPOSITORY}:py${PYTHON_VERSION}-pipeline-${CI_PIPELINE_IID}"
     - echo "Building and pushing ${IMAGE_NAME} with Kaniko..."
     - |
       /kaniko/executor \
@@ -53,6 +41,6 @@ build-docker-images:
         --build-arg "PYTHON_VERSION=${PYTHON_VERSION}" \
         --build-arg "POETRY_VERSION=${POETRY_VERSION}" \
         --cache=true \
-        --cache-repo "${REGISTRY_IMAGE}/cache" \
+        --cache-repo "${CI_IMAGE_REPOSITORY}/cache" \
         --cleanup
     - echo "Pushed ${IMAGE_NAME}"
