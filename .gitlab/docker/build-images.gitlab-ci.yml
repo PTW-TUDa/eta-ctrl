@@ -10,6 +10,9 @@ ensure-dependency-image:
     matrix:
       - PYTHON_VERSION: ["3.11", "3.12"]
 
+  variables:
+    GIT_LFS_SKIP_SMUDGE: "1"
+
   # Recheck the registry after acquiring the lock so concurrent pipelines share the first build.
   resource_group: "ci-dependency-image-py${PYTHON_VERSION}"
 
