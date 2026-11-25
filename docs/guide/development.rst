@@ -248,10 +248,8 @@ builds it with layers from the separate ``ci-deps/cache`` repository. GitLab ser
 the lookup and build for each Python version to avoid duplicate builds. The lookup
 publishes the exact tags for the subsequent jobs.
 
-Branches using the previous CI configuration continue to pull their existing
-``poetry2.3.2:py3.11`` and ``poetry2.3.2:py3.12`` images. Increment
-``CI_IMAGE_REFRESH`` in ``.gitlab-ci.yml`` to refresh the installed OS packages or
-Poetry's own dependencies when the other inputs are unchanged.
+Increment ``CI_IMAGE_REFRESH`` in ``.gitlab-ci.yml`` to refresh the installed OS packages
+or Poetry's own dependencies when the other inputs are unchanged.
 
 The image build uses Poetry 2.5.2 and selects the CPU wheel at the PyTorch version in
 ``poetry.lock``. Poetry resolves the CPU source in the build container and
