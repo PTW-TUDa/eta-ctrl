@@ -46,7 +46,7 @@ foreach ($PYTHON_VERSION in $PYTHON_VERSIONS) {
     Write-Host "Building and pushing Docker image for Python $PYTHON_VERSION..."
 
     # Build Docker image
-    docker build -t $IMAGE_NAME -f $DOCKERFILE_PATH --build-arg "PYTHON_VERSION=$PYTHON_VERSION" .
+    docker build -t $IMAGE_NAME -f $DOCKERFILE_PATH --build-arg "PYTHON_BASE_IMAGE=python:${PYTHON_VERSION}-slim-bookworm" .
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Failed to build Docker image for Python $PYTHON_VERSION"
         exit 1

@@ -26,7 +26,7 @@ for PYTHON_VERSION in "${PYTHON_VERSIONS[@]}"; do
     echo "Building and pushing Docker image for Python ${PYTHON_VERSION}..."
 
     # Build the Docker image
-    docker build -t "${IMAGE_NAME}" -f "${DOCKERFILE_PATH}" --build-arg="PYTHON_VERSION=${PYTHON_VERSION}" .
+    docker build -t "${IMAGE_NAME}" -f "${DOCKERFILE_PATH}" --build-arg="PYTHON_BASE_IMAGE=python:${PYTHON_VERSION}-slim-bookworm" .
     if [ $? -ne 0 ]; then
         echo -e "${RED}Failed to build Docker image for Python ${PYTHON_VERSION}${NC}"
         exit 1

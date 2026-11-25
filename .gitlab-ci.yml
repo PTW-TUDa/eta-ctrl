@@ -29,6 +29,7 @@ include:
 variables:
   POETRY_VERSION: "2.5.2"
   CI_IMAGE_REPOSITORY: "$CI_REGISTRY_IMAGE/ci-deps"
+  CI_IMAGE_REFRESH: "1"
   # Let xdist use the available CPU cores, but cap CI at four workers so smaller runners are not forced to oversubscribe.
   PYTEST_XDIST_ARGS: "-n auto --maxprocesses 4 --dist loadscope"
 
@@ -37,7 +38,7 @@ default:
     - python
     - docker
   interruptible: true
-  image: "${CI_IMAGE_REPOSITORY}:py3.11-pipeline-${CI_PIPELINE_IID}"
+  image: "$CI_DEPENDENCY_IMAGE_PY311"
   before_script:
     - python --version
     - rm -rf dist doc eta_ctrl.egg-info build
@@ -53,11 +54,6 @@ poetry:
   script:
     - poetry --version
     - poetry check --lock --strict
-
-# Imported from .gitlab/docker/build-images.gitlab-ci.yml
-build-docker-images:
-  stage: image-build
-
 
 ruff:
   stage: check
@@ -137,7 +133,7 @@ test3.11:
 
 test3.12:
   extends: .test
-  image: "${CI_IMAGE_REPOSITORY}:py3.12-pipeline-${CI_PIPELINE_IID}"
+  image: "$CI_DEPENDENCY_IMAGE_PY312"
 
 
 .deploy:
@@ -166,6 +162,7 @@ deploy-pypi:
     USERNAME: '__token__'
   needs:
     - deploy-local
+    - ensure-dependency-image
   script:
     - rm -rf dist
     - poetry publish --build --username $USERNAME --password $PASSWORD

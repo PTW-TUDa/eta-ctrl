@@ -1,46 +1,24 @@
 
-build-docker-images:
+ensure-dependency-image:
   stage: image-build
   image:
     name: gcr.io/kaniko-project/executor:debug
     entrypoint: [""]
   cache: []
 
-  # Run one Kaniko executor per job container; repeated executor calls in one container are fragile.
   parallel:
     matrix:
       - PYTHON_VERSION: ["3.11", "3.12"]
 
-  variables:
-    DOCKERFILE_PATH: ".gitlab/docker/dockerfile"
-    CONTEXT: "$CI_PROJECT_DIR"
+  # Recheck the registry after acquiring the lock so concurrent pipelines share the first build.
+  resource_group: "ci-dependency-image-py${PYTHON_VERSION}"
 
   before_script:
-    - mkdir -p /kaniko/.docker
-    - |
-      cat > /kaniko/.docker/config.json <<EOF
-      {
-        "auths": {
-          "${CI_REGISTRY}": {
-            "username": "${CI_REGISTRY_USER}",
-            "password": "${CI_REGISTRY_PASSWORD}"
-          }
-        }
-      }
-      EOF
+    - export DOCKER_CONFIG=/kaniko/.docker
 
   script:
-    # Each pipeline builds the two tags that its later stages pull.
-    - IMAGE_NAME="${CI_IMAGE_REPOSITORY}:py${PYTHON_VERSION}-pipeline-${CI_PIPELINE_IID}"
-    - echo "Building and pushing ${IMAGE_NAME} with Kaniko..."
-    - |
-      /kaniko/executor \
-        --context "${CONTEXT}" \
-        --dockerfile "${CONTEXT}/${DOCKERFILE_PATH}" \
-        --destination "${IMAGE_NAME}" \
-        --build-arg "PYTHON_VERSION=${PYTHON_VERSION}" \
-        --build-arg "POETRY_VERSION=${POETRY_VERSION}" \
-        --cache=true \
-        --cache-repo "${CI_IMAGE_REPOSITORY}/cache" \
-        --cleanup
-    - echo "Pushed ${IMAGE_NAME}"
+    - sh .gitlab/docker/ensure-image.sh
+
+  artifacts:
+    reports:
+      dotenv: ci-image.env

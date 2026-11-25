@@ -221,7 +221,7 @@ GitLab - CI/CD
 Your contribution via pull request can only be merged if the steps from the CI/CD are approved.
 The stages are:
 
-- *image-build*: build and publish the Python 3.11 and 3.12 images for this pipeline
+- *image-build*: find the matching Python 3.11 and 3.12 images and build any missing image
 - *setup*: validate project metadata and the committed lockfile
 - *check*: verify the check-style
 - *test*: check all tests
@@ -236,17 +236,21 @@ The directory *.gitlab/docker* contains the Dockerfile used to build the depende
 images for the CI/CD pipeline. These images are stored in **Packages & Registries >
 Container Registry** and are used by the GitLab jobs defined in *.gitlab-ci.yml*.
 
-Each pipeline builds its Python 3.11 and 3.12 dependency images before the setup and test
-jobs start. Kaniko reuses build layers from the separate ``ci-deps/cache`` repository.
-The two jobs use unique tags that include the pipeline IID. For example, pipeline
-IID 123 writes and uses these images::
+The image jobs look up a tag of the form ``ci-deps:py3.12-poetry2.5.2-<sha256>``.
+The hash covers ``pyproject.toml``, ``poetry.lock``, the Dockerfile, the build script,
+the resolved Python base image digest, the target platform, the Poetry version, and
+``CI_IMAGE_REFRESH``. Identical inputs share an image across branches. Source and documentation
+changes outside these inputs reuse the existing tag.
 
-    git-reg.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-ctrl/ci-deps:py3.11-pipeline-123
-    git-reg.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-ctrl/ci-deps:py3.12-pipeline-123
+A matching registry image skips Kaniko entirely. When a tag is missing, the job
+builds it with layers from the separate ``ci-deps/cache`` repository. GitLab serializes
+the lookup and build for each Python version to avoid duplicate builds. The lookup
+publishes the exact tags for the subsequent jobs.
 
 Branches using the previous CI configuration continue to pull their existing
-``poetry2.3.2:py3.11`` and ``poetry2.3.2:py3.12`` images. Keep each pipeline's two
-``ci-deps`` tags available while its jobs may need to be retried.
+``poetry2.3.2:py3.11`` and ``poetry2.3.2:py3.12`` images. Increment
+``CI_IMAGE_REFRESH`` in ``.gitlab-ci.yml`` to refresh the installed OS packages or
+Poetry's own dependencies when the other inputs are unchanged.
 
 The image build uses Poetry 2.5.2 and selects the CPU wheel at the PyTorch version in
 ``poetry.lock``. Poetry resolves the CPU source in the build container and
@@ -267,9 +271,8 @@ To debug a build locally, build an image under a local tag.
     $ docker build \
         -t eta-ctrl-ci-local:py3.12 \
         -f .gitlab/docker/dockerfile \
-        --build-arg="PYTHON_VERSION=3.12" \
+        --build-arg="PYTHON_BASE_IMAGE=python:3.12-slim-bookworm" \
         .
 
 The build-and-push helpers in *.gitlab/docker* use ``ci-deps`` tags that start with
-``py3.11-manual-`` or ``py3.12-manual-``, followed by the commit ID. CI jobs use their
-pipeline tags.
+``py3.11-manual-`` or ``py3.12-manual-``, followed by the commit ID.
