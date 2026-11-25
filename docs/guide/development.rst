@@ -272,6 +272,3 @@ To debug a build locally, build an image under a local tag.
         -f .gitlab/docker/dockerfile \
         --build-arg="PYTHON_BASE_IMAGE=python:3.12-slim-bookworm" \
         .
-
-The build-and-push helpers in *.gitlab/docker* use ``ci-deps`` tags that start with
-``py3.11-manual-`` or ``py3.12-manual-``, followed by the commit ID.
