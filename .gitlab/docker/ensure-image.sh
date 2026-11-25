@@ -15,7 +15,7 @@ rm "$archive"
 printf '%s\n' "$CI_REGISTRY_PASSWORD" |
     "$crane" auth login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
 
-base_tag="python:${PYTHON_VERSION}-slim-bookworm"
+base_tag="python:${PYTHON_VERSION}-slim-trixie"
 base_digest=$("$crane" digest --platform "$platform" "$base_tag")
 base_image="$base_tag@$base_digest"
 inputs=$(sha256sum poetry.lock pyproject.toml "$dockerfile" "$0")

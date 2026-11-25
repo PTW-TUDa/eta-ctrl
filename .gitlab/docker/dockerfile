@@ -2,8 +2,7 @@
 
 # Run build_and_push_docker to build and push all images
 
-# Bullseye LTS ended in August 2026; use Bookworm for supported APT repositories.
-ARG PYTHON_BASE_IMAGE=python:3.12-slim-bookworm
+ARG PYTHON_BASE_IMAGE=python:3.12-slim-trixie
 FROM ${PYTHON_BASE_IMAGE}
 
 ARG POETRY_VERSION=2.5.2
