@@ -237,10 +237,11 @@ images for the CI/CD pipeline. These images are stored in **Packages & Registrie
 Container Registry** and are used by the GitLab jobs defined in *.gitlab-ci.yml*.
 
 The image jobs look up a tag of the form ``ci-deps:py3.12-poetry2.5.2-<sha256>``.
-The hash covers ``pyproject.toml``, ``poetry.lock``, the Dockerfile, the build script,
+The hash covers ``pyproject.toml``, ``poetry.lock``, the Dockerfile, ``build-image.sh``,
 the resolved Python base image digest, the target platform, the Poetry version, and
 ``CI_IMAGE_REFRESH``. Identical inputs share an image across branches. Source and documentation
-changes outside these inputs reuse the existing tag.
+changes outside these inputs reuse the existing tag. The lookup and handoff are in
+``ensure-image.sh``.
 
 A matching registry image skips Kaniko entirely. When a tag is missing, the job
 builds it with layers from the separate ``ci-deps/cache`` repository. GitLab serializes
