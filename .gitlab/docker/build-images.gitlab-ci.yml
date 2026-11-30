@@ -25,3 +25,21 @@ ensure-dependency-image:
   artifacts:
     reports:
       dotenv: ci-image.env
+
+publish-ci-builder:
+  stage: image-build
+  image:
+    name: "$KANIKO_SOURCE_IMAGE"
+    entrypoint: [""]
+  before_script: []
+  cache: []
+  variables:
+    KANIKO_SOURCE_IMAGE: "gcr.io/kaniko-project/executor:v1.24.0-debug@sha256:9e22d0ba2c78cffbd47e2269aa6d3dc43fc3e3ecc6b61262399279dec5e67d45"
+    GIT_LFS_SKIP_SMUDGE: "1"
+  resource_group: ci-builder
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+      allow_failure: true
+  script:
+    - sh .gitlab/docker/publish-builder.sh
