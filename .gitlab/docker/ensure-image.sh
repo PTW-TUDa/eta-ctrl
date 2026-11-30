@@ -15,10 +15,12 @@ printf '%s\n' "$CI_REGISTRY_PASSWORD" |
 base_tag="python:${PYTHON_VERSION}-slim-trixie"
 base_digest=$("$crane" digest --platform "$platform" "$base_tag")
 base_image="$base_tag@$base_digest"
+builder_digest=${CI_KANIKO_BUILDER_IMAGE##*@}
 
 # Hash the build recipe and its inputs so lookup-only refactors can reuse the image.
 file_hashes=$(sha256sum poetry.lock pyproject.toml "$dockerfile" "$build_script")
-input_hash=$(printf '%s\n' "$file_hashes" "$base_image" "$platform" "$POETRY_VERSION" "$CI_IMAGE_REFRESH" |
+input_hash=$(printf '%s\n' "$file_hashes" "$base_image" "$platform" \
+    "$POETRY_VERSION" "$CI_IMAGE_REFRESH" "$builder_digest" |
     sha256sum)
 image_tag="py${PYTHON_VERSION}-poetry${POETRY_VERSION}-${input_hash%% *}"
 image="$CI_IMAGE_REPOSITORY:$image_tag"

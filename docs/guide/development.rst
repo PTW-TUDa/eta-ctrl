@@ -238,19 +238,19 @@ Container Registry** and are used by the GitLab jobs defined in *.gitlab-ci.yml*
 
 The image jobs look up a tag of the form ``ci-deps:py3.12-poetry2.5.2-<sha256>``.
 The hash covers ``pyproject.toml``, ``poetry.lock``, the Dockerfile, ``build-image.sh``,
-the resolved Python base image digest, the target platform, the Poetry version, and
-``CI_IMAGE_REFRESH``. Identical inputs share an image across branches. Source and documentation
-changes outside these inputs reuse the existing tag. The lookup and handoff are in
-``ensure-image.sh``.
+the resolved Python base image digest, the builder image digest, the target platform, the
+Poetry version, and ``CI_IMAGE_REFRESH``. Identical inputs share an image across branches.
+Source and documentation changes outside these inputs reuse the existing tag. The lookup
+and handoff are in ``ensure-image.sh``.
 
 A matching registry image skips Kaniko entirely. When a tag is missing, the job
-builds it with layers from the separate ``ci-deps/cache`` repository. GitLab serializes
-the lookup and build for each Python version to avoid duplicate builds. The lookup
-publishes the exact tags for the subsequent jobs.
+builds it with layers from the ``ci-deps/cache-osscontainertools`` repository. GitLab
+serializes the lookup and build for each Python version to avoid duplicate builds.
+The lookup publishes the exact tags for the subsequent jobs.
 
 The lookup job pulls the builder from the project's ``ci-builder`` registry repository
-by digest. The image bundles Kaniko and ``crane``. The lookup still resolves the
-Python base digest from Docker Hub.
+by digest. The image bundles the OSS Container Tools Kaniko fork and ``crane``. The
+lookup still resolves the Python base digest from Docker Hub.
 
 To update the builder, adjust the pinned source images in
 ``build-images.gitlab-ci.yml`` and ``builder.Dockerfile``, then run the manual

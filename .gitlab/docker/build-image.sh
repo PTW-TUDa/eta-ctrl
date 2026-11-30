@@ -15,5 +15,5 @@ exec /kaniko/executor \
     --build-arg "POETRY_VERSION=$POETRY_VERSION" \
     --build-arg "CI_IMAGE_REFRESH=$CI_IMAGE_REFRESH" \
     --cache=true \
-    --cache-repo "${CI_IMAGE_REPOSITORY}/cache" \
+    --cache-repo "${CI_IMAGE_REPOSITORY}/cache-osscontainertools" \
     --cleanup
