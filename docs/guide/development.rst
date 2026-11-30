@@ -286,5 +286,5 @@ To debug a build locally, build an image under a local tag.
     $ docker build \
         -t eta-ctrl-ci-local:py3.12 \
         -f .gitlab/docker/dockerfile \
-        --build-arg="PYTHON_BASE_IMAGE=python:3.12-slim-bookworm" \
+        --build-arg="PYTHON_BASE_IMAGE=python:3.12-slim-trixie" \
         .

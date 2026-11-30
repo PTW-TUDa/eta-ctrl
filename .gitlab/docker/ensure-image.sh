@@ -12,7 +12,7 @@ printf '%s\n' "$CI_REGISTRY_PASSWORD" |
     "$crane" auth login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
 
 # Use the same pinned Python base to compute the tag and to build the image.
-base_tag="python:${PYTHON_VERSION}-slim-bookworm"
+base_tag="python:${PYTHON_VERSION}-slim-trixie"
 base_digest=$("$crane" digest --platform "$platform" "$base_tag")
 base_image="$base_tag@$base_digest"
 
