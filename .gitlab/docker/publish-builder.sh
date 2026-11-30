@@ -2,20 +2,23 @@
 set -eu
 
 export DOCKER_CONFIG=/kaniko/.docker
-mkdir -p "$DOCKER_CONFIG"
-auth=$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')
-printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$CI_REGISTRY" "$auth" > "$DOCKER_CONFIG/config.json"
+printf '%s\n' "$CI_REGISTRY_PASSWORD" |
+    /usr/local/bin/crane auth login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
+
+if [ "${CI_RETAIN_CURRENT_BUILDER:-0}" = 1 ]; then
+    /usr/local/bin/crane tag "$CI_KANIKO_BUILDER_IMAGE" latest
+    printf 'Retained %s as latest\n' "$CI_KANIKO_BUILDER_IMAGE"
+    exit 0
+fi
 
 builder_repo="$CI_REGISTRY_IMAGE/ci-builder"
-# The versioned tag is eligible for cleanup. Keep the active digest reachable via latest.
-build_tag="kaniko-v1.24.0-crane-v0.22.1-$CI_JOB_ID"
+build_tag="kaniko-with-crane-$CI_COMMIT_SHORT_SHA-$CI_JOB_ID"
 /kaniko/executor \
     --context "$CI_PROJECT_DIR/.gitlab/docker" \
     --dockerfile "$CI_PROJECT_DIR/.gitlab/docker/builder.Dockerfile" \
     --custom-platform linux/amd64 \
     --build-arg "KANIKO_SOURCE_IMAGE=$KANIKO_SOURCE_IMAGE" \
     --destination "$builder_repo:$build_tag" \
-    --destination "$builder_repo:latest" \
     --image-name-with-digest-file /kaniko/builder-image
 
 printf 'Builder image for ensure-dependency-image\n'

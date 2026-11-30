@@ -5,21 +5,9 @@ docker_dir=.gitlab/docker
 dockerfile="$docker_dir/dockerfile"
 build_script="$docker_dir/build-image.sh"
 platform=linux/amd64
-crane=/kaniko/crane
+crane=/usr/local/bin/crane
 registry_error=/kaniko/manifest-error
 
-install_registry_client() {
-    archive=/kaniko/go-containerregistry.tar.gz
-    release=https://github.com/google/go-containerregistry/releases/download/v0.22.1
-    checksum=0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0
-
-    wget -q -O "$archive" "$release/go-containerregistry_Linux_x86_64.tar.gz"
-    printf '%s  %s\n' "$checksum" "$archive" | sha256sum -c
-    tar -xzf "$archive" -C /kaniko crane
-    rm "$archive"
-}
-
-install_registry_client
 printf '%s\n' "$CI_REGISTRY_PASSWORD" |
     "$crane" auth login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
 

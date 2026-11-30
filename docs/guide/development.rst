@@ -248,6 +248,22 @@ builds it with layers from the separate ``ci-deps/cache`` repository. GitLab ser
 the lookup and build for each Python version to avoid duplicate builds. The lookup
 publishes the exact tags for the subsequent jobs.
 
+The lookup job pulls the builder from the project's ``ci-builder`` registry repository
+by digest. The image bundles Kaniko and ``crane``. The lookup still resolves the
+Python base digest from Docker Hub.
+
+To update the builder, adjust the pinned source images in
+``build-images.gitlab-ci.yml`` and ``builder.Dockerfile``, then run the manual
+``publish-ci-builder`` job. Set ``CI_KANIKO_BUILDER_IMAGE`` to the image reference
+printed by the job and verify the pipeline.
+
+GitLab's daily cleanup removes eligible registry tags older than 90 days. The
+``ci-builder:latest`` tag keeps the active builder available after its versioned tag
+expires. Once all branches that still run CI have moved to a new builder digest,
+run ``publish-ci-builder`` with ``CI_RETAIN_CURRENT_BUILDER=1`` on the updated
+branch to move the retention tag to the new digest. Image jobs use the digest
+from CI configuration.
+
 Increment ``CI_IMAGE_REFRESH`` in ``.gitlab-ci.yml`` to refresh the installed OS packages
 or Poetry's own dependencies when the other inputs are unchanged.
 
