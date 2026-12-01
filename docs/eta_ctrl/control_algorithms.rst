@@ -50,7 +50,9 @@ Rule Based Agent (Base Class)
 ---------------------------------------
 The rule based agent is a base class which facilitates the creation of simple rule based agents. To use it, you need
 to implement the :py:meth:`eta_ctrl.agents.RuleBased.control_rules` method. The *control_rules* method
-takes the array of observations from the environment and determines an array of actions based on them.
+takes the observations of a single environment by name and returns the actions by name, for example
+``{"torque": 0.5}``. The agent converts them to the action array in the order of *actions_order*. Like all
+non-learning agents, it can only be used with :py:meth:`EtaCtrl.play() <eta_ctrl.core.EtaCtrl.play>`.
 
 .. autoclass:: eta_ctrl.agents::RuleBased
     :members: control_rules

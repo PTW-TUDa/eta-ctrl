@@ -2,13 +2,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import numpy as np
-
 from eta_ctrl.agents import RuleBased
 
 if TYPE_CHECKING:
     from typing import Any
 
+    import numpy as np
     from stable_baselines3.common.base_class import BasePolicy
     from stable_baselines3.common.vec_env import VecEnv
 
@@ -20,6 +19,7 @@ class DampedOscillatorControl(RuleBased):
     :param policy: Agent policy. Parameter is not used in this agent and can be set to NoPolicy.
     :param env: Environment to be controlled.
     :param verbose: Logging verbosity.
+    :param actions_order: Ordered names of the actions. Set automatically by the config.
     :param p: Proportional factor for the PID controller
     :param i: Integral factor for the PID controller
     :param d: Derivative factor for the PID controller
@@ -27,9 +27,18 @@ class DampedOscillatorControl(RuleBased):
     """
 
     def __init__(
-        self, policy: type[BasePolicy], env: VecEnv, verbose: int = 1, *, p: float, i: float, d: float, **kwargs: Any
+        self,
+        policy: type[BasePolicy],
+        env: VecEnv,
+        verbose: int = 1,
+        *,
+        actions_order: list[str],
+        p: float,
+        i: float,
+        d: float,
+        **kwargs: Any,
     ) -> None:
-        super().__init__(policy=policy, env=env, verbose=verbose, **kwargs)
+        super().__init__(policy=policy, env=env, verbose=verbose, actions_order=actions_order, **kwargs)
 
         #: Proportional factor for the PID controller.
         self.p = p
@@ -40,12 +49,12 @@ class DampedOscillatorControl(RuleBased):
         #: Integral error value.
         self.integral = 0
 
-    def control_rules(self, observation: np.ndarray | dict[str, np.ndarray]) -> np.ndarray:
+    def control_rules(self, observation: dict[str, np.ndarray]) -> dict[str, float]:
         """
         Controller of the model. This implements a simple PID controller
 
         :param observation: Observation from the environment.
-        :returns: Resulting action from the PID controller.
+        :returns: Resulting action by name from the PID controller.
         """
         s = observation["s"][0]
         v = observation["v"][0]
@@ -54,4 +63,4 @@ class DampedOscillatorControl(RuleBased):
 
         u = -(self.p * s + self.i * self.integral + self.d * v)
 
-        return np.array([u])
+        return {"u": u}

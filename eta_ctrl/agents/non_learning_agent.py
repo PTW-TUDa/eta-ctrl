@@ -66,6 +66,15 @@ class NonLearningAgent(BaseAlgorithm, abc.ABC):
         #: Ordered names of the controlled actions. They define the order of the action array.
         self.actions_order: list[str] = actions_order
 
+    def __str__(self) -> str:
+        return f"{type(self).__name__}({self.get_env().num_envs} environment(s))"
+
+    def __repr__(self) -> str:
+        return (
+            f"{type(self).__name__}(num_envs={self.get_env().num_envs}, "
+            f"observation_space={self.observation_space}, action_space={self.action_space})"
+        )
+
     def get_env(self) -> VecEnv:
         """Helper method for type annotation."""
         if self.env is None:
@@ -89,6 +98,10 @@ class NonLearningAgent(BaseAlgorithm, abc.ABC):
         if unknown or missing:
             msg = f"Invalid actions. Missing: {missing}. Unknown: {unknown}."
             raise ValueError(msg)
+
+        # Empty action space, e.g. if the control logic is inside an FMU
+        if not self.actions_order:
+            return np.empty(0, dtype=np.float32)
 
         return np.concatenate(
             [np.atleast_1d(np.asarray(action_dict[name], dtype=np.float32)) for name in self.actions_order]

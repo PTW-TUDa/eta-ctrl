@@ -167,8 +167,7 @@ class MpcAgent(NonLearningAgent):
         """
         Solve the current pyomo model instance with given parameters and observations and return the optimal actions.
 
-        :param observation: The observations of all (vectorized) environments, used to update model parameters and
-                            variables.
+        :param observation: The observations of all (vectorized) environments, used to update the model parameters.
         :param state: The last states (not used here).
         :param episode_start: The last masks (not used here).
         :param deterministic: Whether to return deterministic actions. This agent always returns
