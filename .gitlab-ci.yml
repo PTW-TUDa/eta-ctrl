@@ -27,38 +27,25 @@ include:
   - local: .gitlab/docker/build-images.gitlab-ci.yml
 
 variables:
-  # Poetry settings
-  POETRY_VERSION: 2.3.2
-  REGISTRY_IMAGE: $CI_REGISTRY/$CI_PROJECT_PATH/poetry${POETRY_VERSION}
+  POETRY_VERSION: "2.5.2"
+  CI_IMAGE_REPOSITORY: "$CI_REGISTRY_IMAGE/ci-deps"
+  CI_IMAGE_REFRESH: "1"
   # Let xdist use the available CPU cores, but cap CI at four workers so smaller runners are not forced to oversubscribe.
   PYTEST_XDIST_ARGS: "-n auto --maxprocesses 4 --dist loadscope"
-
-.cache-config: &cache-config
-  key:
-    files:
-      - poetry.lock
-    prefix: "eta-ctrl-deps"
-  paths:
-    - ${POETRY_CACHE_DIR}
-    - ${PIP_CACHE_DIR}
 
 default:
   tags:
     - python
     - docker
   interruptible: true
-  image: ${REGISTRY_IMAGE}:py3.11
+  image: "$CI_DEPENDENCY_IMAGE_PY311"
   before_script:
     - python --version
     - rm -rf dist doc eta_ctrl.egg-info build
     - rm -rf docs/_build docs/_stubs
     - ls -la
-    # Install development dependencies
-    - poetry sync
-  # Cache gets invalidated when poetry.lock changes
-  cache:
-    <<: *cache-config
-    policy: pull
+    # The image already contains the locked dependencies. Install this checkout.
+    - poetry install --only-root
 
 
 poetry:
@@ -66,36 +53,7 @@ poetry:
   before_script: []
   script:
     - poetry --version
-    - poetry check
-    - poetry lock
-    - git diff --exit-code poetry.lock
-
-# Job to update pip cache
-update-cache:
-  stage: setup
-  allow_failure: true
-  before_script: []
-  script:
-    # Remove torch and add torch+cpu because nvidia packages (cuda) are not needed
-    - poetry remove torch --lock
-    - poetry source add --priority explicit pytorch_cpu https://download.pytorch.org/whl/cpu
-    - poetry add --source pytorch_cpu torch==2.4.0
-    - poetry sync
-  cache:
-    <<: *cache-config
-    policy: pull-push
-  artifacts:
-    paths:
-      - pyproject.toml
-      - poetry.lock
-  dependencies: []
-  needs:
-    - job: poetry
-
-# Imported from .gitlab/docker/build-images.gitlab-ci.yml
-build-docker-images:
-  stage: image-build
-
+    - poetry check --lock --strict
 
 ruff:
   stage: check
@@ -175,7 +133,7 @@ test3.11:
 
 test3.12:
   extends: .test
-  image: ${REGISTRY_IMAGE}:py3.12
+  image: "$CI_DEPENDENCY_IMAGE_PY312"
 
 
 .deploy:
@@ -204,6 +162,7 @@ deploy-pypi:
     USERNAME: '__token__'
   needs:
     - deploy-local
+    - ensure-dependency-image
   script:
     - rm -rf dist
     - poetry publish --build --username $USERNAME --password $PASSWORD

@@ -1,18 +1,15 @@
 # syntax=docker/dockerfile:1
 
-# Run build_and_push_docker to build and push all images
+ARG PYTHON_BASE_IMAGE=python:3.12-slim-trixie
+FROM ${PYTHON_BASE_IMAGE}
 
-# Pass the python version as a build argument
-ARG PYTHON_VERSION=3.12
-
-# Bullseye LTS ended in August 2026; use Bookworm for supported APT repositories.
-FROM python:${PYTHON_VERSION}-slim-bookworm
-
-ARG POETRY_VERSION=2.3.2
+ARG POETRY_VERSION=2.5.2
+ARG CI_IMAGE_REFRESH=1
 
 # Environment variables
 ENV APP_PATH="/usr/src/app" \
     POETRY_HOME="/usr/local/poetry" \
+    VIRTUAL_ENV="/opt/eta-ctrl" \
     POETRY_CACHE_DIR="/root/.cache/pypoetry" \
     POETRY_NO_INTERACTION=1 \
     POETRY_VIRTUALENVS_CREATE=false \
@@ -21,24 +18,26 @@ ENV APP_PATH="/usr/src/app" \
     PIP_DISABLE_PIP_VERSION_CHECK=on \
     PIP_DEFAULT_TIMEOUT=100
 
-ENV PATH="${POETRY_HOME}/bin:/root/.local/bin:${PATH}"
+ENV PATH="${VIRTUAL_ENV}/bin:${POETRY_HOME}/bin:${PATH}"
 
 WORKDIR ${APP_PATH}
 
 RUN set -eux && \
+    echo "Dependency image refresh ${CI_IMAGE_REFRESH}" && \
     apt-get update && \
     apt-get install -y --no-install-recommends git make curl && \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* && \
+    /usr/local/bin/python -m venv "${POETRY_HOME}" && \
+    /usr/local/bin/python -m venv "${VIRTUAL_ENV}" && \
+    "${POETRY_HOME}/bin/pip" install --no-cache-dir "poetry==${POETRY_VERSION}"
 
-COPY pyproject.toml poetry.lock LICENSE README.rst ${APP_PATH}/
-COPY eta_ctrl ${APP_PATH}/eta_ctrl/
+COPY pyproject.toml poetry.lock ${APP_PATH}/
 
-
-# Install poetry and dependencies
-RUN curl -sSL https://install.python-poetry.org | POETRY_VERSION=${POETRY_VERSION} python3 - && \
-    # Remove torch and add torch+cpu because nvidia packages (cuda) are not needed
-    poetry remove torch --lock && \
+# Resolve the CPU wheel at the version selected in the committed lockfile.
+RUN set -eux && \
+    torch_version="$(python -c 'import tomllib; print(next(p["version"] for p in tomllib.load(open("poetry.lock", "rb"))["package"] if p["name"] == "torch"))')" && \
     poetry source add --priority explicit pytorch_cpu https://download.pytorch.org/whl/cpu && \
-    poetry add --source pytorch_cpu torch==2.4.0 && \
-    poetry sync && \
-    rm -rf ${APP_PATH}/* ${POETRY_CACHE_DIR}/*
+    poetry add --lock --source pytorch_cpu "torch==${torch_version}+cpu" && \
+    poetry sync --no-root && \
+    python -c 'import sys, torch; assert torch.__version__ == sys.argv[1] and torch.version.cuda is None' "${torch_version}+cpu" && \
+    rm -rf "${APP_PATH}"/* "${POETRY_CACHE_DIR}"/* "${PIP_CACHE_DIR}"/*

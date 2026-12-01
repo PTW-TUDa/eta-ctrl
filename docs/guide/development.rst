@@ -48,7 +48,7 @@ Then install Poetry with pipx:
 
 .. code-block:: console
 
-    $ pipx install poetry==2.3.2
+    $ pipx install poetry==2.5.2
 
 
 .. note::
@@ -221,8 +221,8 @@ GitLab - CI/CD
 Your contribution via pull request can only be merged if the steps from the CI/CD are approved.
 The stages are:
 
-- *image-build*: build dependency images used by CI jobs
-- *setup*: verify project metadata and prepare dependency cache artifacts
+- *image-build*: find the matching Python 3.11 and 3.12 images and build any missing image
+- *setup*: validate project metadata and the committed lockfile
 - *check*: verify the check-style
 - *test*: check all tests
 - *deploy*: verify correct documentation deploy
@@ -236,50 +236,55 @@ The directory *.gitlab/docker* contains the Dockerfile used to build the depende
 images for the CI/CD pipeline. These images are stored in **Packages & Registries >
 Container Registry** and are used by the GitLab jobs defined in *.gitlab-ci.yml*.
 
-The CI dependency images are tagged by Poetry and Python version, for example::
+The image jobs look up a tag of the form ``ci-deps:py3.12-poetry2.5.2-<sha256>``.
+The hash covers ``pyproject.toml``, ``poetry.lock``, the Dockerfile, ``build-image.sh``,
+the resolved Python base image digest, the builder image digest, the target platform, the
+Poetry version, and ``CI_IMAGE_REFRESH``. Identical inputs share an image across branches.
+Source and documentation changes outside these inputs reuse the existing tag. The lookup
+and handoff are in ``ensure-image.sh``.
 
-    git-reg.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-ctrl/poetry2.3.2:py3.11
-    git-reg.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-ctrl/poetry2.3.2:py3.12
+A matching registry image skips Kaniko entirely. When a tag is missing, the job
+builds it with layers from the ``ci-deps/cache-osscontainertools`` repository. GitLab
+serializes the lookup and build for each Python version to avoid duplicate builds.
+The lookup publishes the exact tags for the subsequent jobs.
 
-The images are normally built automatically by the GitLab CI job ``build-docker-images``.
-This job runs in the ``image-build`` stage and uses Kaniko to build and push the
-images without requiring Docker-in-Docker.
+The lookup job pulls the builder from the project's ``ci-builder`` registry repository
+by digest. The image bundles the OSS Container Tools Kaniko fork and ``crane``. The
+lookup still resolves the Python base digest from Docker Hub.
 
-The job runs automatically on the default branch when one of the dependency image
-inputs changes:
+To update the builder, adjust the pinned source images in
+``build-images.gitlab-ci.yml`` and ``builder.Dockerfile``, then run the manual
+``publish-ci-builder`` job. Set ``CI_KANIKO_BUILDER_IMAGE`` to the image reference
+printed by the job and verify the pipeline.
 
-- ``poetry.lock``
-- ``pyproject.toml``
-- ``.gitlab/docker/dockerfile``
-- ``.gitlab-ci.yml``
+GitLab's daily cleanup removes eligible registry tags older than 90 days. The
+``ci-builder:latest`` tag keeps the active builder available after its versioned tag
+expires. Once all branches that still run CI have moved to a new builder digest,
+run ``publish-ci-builder`` with ``CI_RETAIN_CURRENT_BUILDER=1`` on the updated
+branch to move the retention tag to the new digest. Image jobs use the digest
+from CI configuration.
 
-Each supported Python version is built in a separate matrix job, so every Kaniko
-build runs in an isolated job container.
+Increment ``CI_IMAGE_REFRESH`` in ``.gitlab-ci.yml`` to refresh the installed OS packages
+or Poetry's own dependencies when the other inputs are unchanged.
 
-If an image needs to be rebuilt manually, start the manual ``build-docker-images``
-jobs from the GitLab pipeline UI. This is the preferred fallback for normal
-maintenance.
+The image build uses Poetry 2.5.2 and selects the CPU wheel at the PyTorch version in
+``poetry.lock``. Poetry resolves the CPU source in the build container and
+``poetry sync --no-root`` installs the dependencies in a separate project environment.
+The jobs use that environment and install the current
+checkout with ``poetry install --only-root``. The checkout retains the committed
+``pyproject.toml`` and ``poetry.lock``, including for package builds and publication.
 
-Manual local builds are still possible for debugging. First log in to the GitLab
-container registry:
+The setup job uses ``poetry check --lock --strict`` to check that the lockfile matches
+the declared dependencies. A new resolution can reorder equivalent platform markers.
+The image builds check that the dependency set can be installed and import the expected
+CPU wheel on both Python versions.
 
-.. code-block:: console
-
-    $ docker login git-reg.ptw.maschinenbau.tu-darmstadt.de
-
-Then build an image locally, for example for Python 3.12:
+To debug a build locally, build an image under a local tag.
 
 .. code-block:: console
 
     $ docker build \
-        -t git-reg.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-ctrl/poetry2.3.2:py3.12 \
+        -t eta-ctrl-ci-local:py3.12 \
         -f .gitlab/docker/dockerfile \
-        --build-arg="PYTHON_VERSION=3.12" \
-        --build-arg="POETRY_VERSION=2.3.2" \
+        --build-arg="PYTHON_BASE_IMAGE=python:3.12-slim-trixie" \
         .
-
-Push the image only if you intentionally want to update the shared registry tag:
-
-.. code-block:: console
-
-    $ docker push git-reg.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-ctrl/poetry2.3.2:py3.12

@@ -1,58 +1,53 @@
+variables:
+  CI_KANIKO_BUILDER_IMAGE: "$CI_REGISTRY_IMAGE/ci-builder@sha256:6b75199c11749b8e457525d47f067bd195f68dfe2fe59681745b5b6cbd736296"
 
-build-docker-images:
-  # Build dependency images before setup jobs pull ${REGISTRY_IMAGE} after dependency image inputs change.
+ensure-dependency-image:
   stage: image-build
   image:
-    name: gcr.io/kaniko-project/executor:debug
+    name: "$CI_KANIKO_BUILDER_IMAGE"
     entrypoint: [""]
   cache: []
 
-  # Run one Kaniko executor per job container; repeated executor calls in one container are fragile.
   parallel:
     matrix:
       - PYTHON_VERSION: ["3.11", "3.12"]
 
   variables:
-    DOCKERFILE_PATH: ".gitlab/docker/dockerfile"
-    CONTEXT: "$CI_PROJECT_DIR"
+    GIT_LFS_SKIP_SMUDGE: "1"
 
-  rules:
-    # Only run automatically on the default branch when dependency image inputs change.
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes:
-        - poetry.lock
-        - pyproject.toml
-        - .gitlab/docker/dockerfile
-        - .gitlab-ci.yml
-    # Or run manually from GitLab UI.
-    - when: manual
-      allow_failure: true
+  # Recheck the registry after acquiring the lock so concurrent pipelines share the first build.
+  resource_group: "ci-dependency-image-py${PYTHON_VERSION}"
 
   before_script:
-    - mkdir -p /kaniko/.docker
-    - |
-      cat > /kaniko/.docker/config.json <<EOF
-      {
-        "auths": {
-          "${CI_REGISTRY}": {
-            "username": "${CI_REGISTRY_USER}",
-            "password": "${CI_REGISTRY_PASSWORD}"
-          }
-        }
-      }
-      EOF
+    - export DOCKER_CONFIG=/kaniko/.docker
 
   script:
-    - IMAGE_NAME="${REGISTRY_IMAGE}:py${PYTHON_VERSION}"
-    - echo "Building and pushing ${IMAGE_NAME} with Kaniko..."
-    - |
-      /kaniko/executor \
-        --context "${CONTEXT}" \
-        --dockerfile "${CONTEXT}/${DOCKERFILE_PATH}" \
-        --destination "${IMAGE_NAME}" \
-        --build-arg "PYTHON_VERSION=${PYTHON_VERSION}" \
-        --build-arg "POETRY_VERSION=${POETRY_VERSION}" \
-        --cache=true \
-        --cache-repo "${REGISTRY_IMAGE}/cache" \
-        --cleanup
-    - echo "Pushed ${IMAGE_NAME}"
+    - sh .gitlab/docker/ensure-image.sh
+
+  artifacts:
+    reports:
+      dotenv: ci-image.env
+
+publish-ci-builder:
+  stage: image-build
+  image:
+    name: "$CI_KANIKO_BUILDER_IMAGE"
+    entrypoint: [""]
+  before_script: []
+  cache: []
+  variables:
+    KANIKO_SOURCE_IMAGE: "ghcr.io/osscontainertools/kaniko:v1.29.2-debug@sha256:704810ddd13c030c1bbcdda1017919616152710295b393f8ed3f2e596469dc18"
+    GIT_LFS_SKIP_SMUDGE: "1"
+  resource_group: ci-builder
+  allow_failure: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - .gitlab/docker/build-images.gitlab-ci.yml
+        - .gitlab/docker/builder.Dockerfile
+        - .gitlab/docker/publish-builder.sh
+      when: manual
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+  script:
+    - sh .gitlab/docker/publish-builder.sh
