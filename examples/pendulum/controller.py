@@ -2,34 +2,33 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import numpy as np
-
 from eta_ctrl.agents import RuleBased
 from eta_ctrl.common import is_vectorized
 
 if TYPE_CHECKING:
     from typing import Any
 
+    import numpy as np
     from stable_baselines3.common.base_class import BasePolicy
     from stable_baselines3.common.vec_env import VecEnv
 
 
 class PendulumControl(RuleBased):
-    def __init__(self, policy: type[BasePolicy], env: VecEnv, verbose: int = 1, **kwargs: Any) -> None:
+    def __init__(
+        self, policy: type[BasePolicy], env: VecEnv, verbose: int = 1, *, actions_order: list[str], **kwargs: Any
+    ) -> None:
         """
         Simple controller to test environments.
 
         :param policy: The policy model to use (not relevant here).
         :param env: The environment to learn from.
         :param verbose: Logging verbosity.
+        :param actions_order: Ordered names of the actions. Set automatically by the config.
         :param kwargs: Additional arguments as specified in
             :py:class:`stable_baselines3.common.base_class.BaseAlgorithm`.
         """
 
-        super().__init__(policy=policy, env=env, verbose=verbose, **kwargs)
-        assert self.action_space is not None, "action_space not initialized correctly."
-        # set initial state
-        self.initial_state = np.zeros(self.action_space.shape)  # type: ignore[type-var]
+        super().__init__(policy=policy, env=env, verbose=verbose, actions_order=actions_order, **kwargs)
 
         # Handle vectorized environments
         # correct type ensured by is_vectorized
@@ -37,12 +36,11 @@ class PendulumControl(RuleBased):
             msg = "The PendulumController can only work on a single environment at once"
             raise ValueError(msg)
 
-    def control_rules(self, observation: np.ndarray | dict[str, np.ndarray]) -> np.ndarray:
-        """This function is abstract and should be used to implement control rules which determine actions from
-        the received observations.
+    def control_rules(self, observation: dict[str, np.ndarray]) -> dict[str, float]:
+        """Determine the torque from the received observations.
 
         :param observation: Observations as provided by a single, non vectorized environment.
-        :return: Action values, as determined by the control rules.
+        :return: Action values by name, as determined by the control rules.
         """
 
         # Calculate actions according to the observations (manually extracting observation values)
@@ -57,6 +55,4 @@ class PendulumControl(RuleBased):
         else:
             torque *= -1.5
 
-        action: np.ndarray = np.array([torque], dtype=np.float32)
-
-        return action
+        return {"torque": torque}
