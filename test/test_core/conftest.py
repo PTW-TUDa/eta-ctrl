@@ -118,7 +118,7 @@ def _remove_file_handlers():
     logger = logging.getLogger("eta_ctrl")
     handlers_before = list(logger.handlers)
     yield
-    for handler in logger.handlers:
+    for handler in list(logger.handlers):
         if handler not in handlers_before and isinstance(handler, logging.FileHandler):
             logger.removeHandler(handler)
             handler.close()

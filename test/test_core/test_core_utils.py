@@ -100,10 +100,10 @@ class TestVectorizeEnvironment:
         set_obs_mean(envs, 42.0)
         envs.save(str(run_info.vec_normalize_path))
 
-        loaded = vectorize(training=False, norm_wrapper_obs=True, norm_wrapper_reward=True)
+        loaded = vectorize(training=False, norm_wrapper_obs=False, norm_wrapper_reward=True)
 
         assert obs_mean(loaded) == pytest.approx(42.0)
-        assert (loaded.training, loaded.norm_obs, loaded.norm_reward) == (False, True, True)
+        assert (loaded.training, loaded.norm_obs, loaded.norm_reward) == (False, False, True)
         assert run_info.vec_normalize_path.is_file()
 
 
