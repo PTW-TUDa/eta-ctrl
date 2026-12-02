@@ -69,5 +69,5 @@ class ConstantAgent(RuleBased):
         super().__init__(policy=policy, env=env, verbose=verbose, **kwargs)
         self.action_value = action_value
 
-    def control_rules(self, observation: np.ndarray | dict[str, np.ndarray]) -> np.ndarray:
-        return np.array([self.action_value], dtype=np.float32)
+    def control_rules(self, observation: dict[str, np.ndarray]) -> dict[str, float]:
+        return {"u": self.action_value}

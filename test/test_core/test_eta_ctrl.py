@@ -251,12 +251,13 @@ class TestPrepareModel:
 
 class TestLearnAndPlayDelegation:
     @pytest.fixture
-    def prepare_run(self, ctrl, monkeypatch):
+    def prepare_run(self, monkeypatch):
         prepare_run = MagicMock()
-        monkeypatch.setattr(ctrl, "prepare_run", prepare_run)
+        monkeypatch.setattr(EtaCtrl, "prepare_run", prepare_run)
         return prepare_run
 
-    def test_learn(self, ctrl, prepare_run):
+    def test_learn(self, make_ctrl, prepare_run):
+        ctrl = make_ctrl(PPO_OVERWRITE)
         callback = object()
 
         ctrl.learn(series_name="s", run_name="r", run_description="d", reset=True, callbacks=callback)
