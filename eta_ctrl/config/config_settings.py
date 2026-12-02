@@ -3,10 +3,19 @@ from __future__ import annotations
 import math
 from datetime import datetime
 from logging import getLogger
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 import pandas as pd
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, GetJsonSchemaHandler, field_validator, model_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    GetJsonSchemaHandler,
+    PrivateAttr,
+    model_validator,
+)
 
 from eta_ctrl.timeseries.scenario_manager import ConfigCsvScenario, CsvScenarioManager
 from eta_ctrl.util.utils import is_divisible
@@ -24,6 +33,53 @@ def convert_datetime(datetime_: str | datetime | None) -> datetime | None:
     if datetime_ is None or isinstance(datetime_, datetime):
         return datetime_
     return pd.to_datetime(datetime_).to_pydatetime()
+
+
+OptionalDatetime = Annotated[datetime | None, BeforeValidator(convert_datetime)]
+"""Optional datetime field which also accepts strings (converted with pandas)."""
+
+
+def _drop_datetime_format(json_schema: JsonSchemaValue) -> JsonSchemaValue:
+    """Remove 'format': 'date-time' from the scenario time fields of a json schema.
+
+    This makes the schema accept flexible datetime strings like "2022-03-18 00:00".
+    """
+    for field in ("scenario_time_begin", "scenario_time_end"):
+        for entry in json_schema.get("properties", {}).get(field, {}).get("anyOf", []):
+            entry.pop("format", None)
+    return json_schema
+
+
+class ConfigEvaluation(BaseModel):
+    """Helper class, which is part of `ConfigSettings`, for evaluation parameters."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, use_attribute_docstrings=True)
+
+    eval_every_x_episodes: int = Field(default=10, ge=1)
+    """Evaluation interval in full-length training episodes (default: 10). Training steps across all
+    environments determine the interval, even when episodes terminate or truncate early."""
+    n_eval_episodes: int = Field(default=1, ge=1)
+    """Number of episodes to execute for each evaluation (default: 1)."""
+    scenario_time_begin: OptionalDatetime = None
+    """Beginning time of the evaluation scenario (default: None - use the training time range)."""
+    scenario_time_end: OptionalDatetime = None
+    """Ending time of the evaluation scenario (default: None - use the training time range)."""
+
+    @model_validator(mode="after")
+    def _validate_scenario_times(self) -> ConfigEvaluation:
+        """Check that either both or none of the scenario times are given and that begin is not after end."""
+        begin, end = self.scenario_time_begin, self.scenario_time_end
+        if (begin is None) != (end is None):
+            msg = "Define both scenario_time_begin and scenario_time_end in config [settings.evaluation] or neither."
+            raise ValueError(msg)
+        if begin is not None and end is not None and begin > end:
+            msg = "Evaluation scenario_time_begin must be smaller than or equal to scenario_time_end."
+            raise ValueError(msg)
+        return self
+
+    @classmethod
+    def __get_pydantic_json_schema__(cls, core_schema: Any, handler: GetJsonSchemaHandler) -> JsonSchemaValue:
+        return _drop_datetime_format(handler(core_schema))
 
 
 class ConfigSettings(BaseModel):
@@ -45,9 +101,12 @@ class ConfigSettings(BaseModel):
     """How often to save the model during training (default: 10 - after every ten episodes)."""
     plot_interval: int = Field(default=10, ge=1)
     """How many episodes to pass between each render call (default: 10 - after every ten episodes)."""
-    scenario_time_begin: datetime | None = None
+    evaluation: ConfigEvaluation | None = None
+    """Settings for evaluating the agent with deterministic actions during learning
+    (default: None - no evaluation)."""
+    scenario_time_begin: OptionalDatetime = None
     """Beginning time of the scenario."""
-    scenario_time_end: datetime | None = None
+    scenario_time_end: OptionalDatetime = None
     """Ending time of the scenario."""
     use_random_time_slice: bool = False
     """Boolean flag whether to use a random time slice when the difference of
@@ -79,6 +138,13 @@ class ConfigSettings(BaseModel):
 
     scenario_files: list[ConfigCsvScenario] | None = None
 
+    _eval_scenario_manager: CsvScenarioManager | None = PrivateAttr(default=None)
+
+    @property
+    def eval_scenario_manager(self) -> CsvScenarioManager | None:
+        """Scenario manager for the evaluation environment (None: use the one of the training)."""
+        return self._eval_scenario_manager
+
     @property
     def n_prediction_steps(self) -> int | None:
         """Amount of steps in the prediction_horizon."""
@@ -95,6 +161,15 @@ class ConfigSettings(BaseModel):
     def n_learn_timesteps(self) -> int:
         """Total number of environment steps for a full learning run."""
         return self.steps_per_episode * self.n_episodes_learn
+
+    @property
+    def scenario_duration(self) -> float:
+        """Time span in seconds the scenario data must cover for one episode.
+
+        Includes the prediction horizon if defined, otherwise one additional sampling step.
+        """
+        extra_time = self.prediction_horizon if self.prediction_horizon is not None else self.sampling_time
+        return self.episode_duration + extra_time
 
     @property
     def checkpoint_save_freq(self) -> int:
@@ -123,11 +198,6 @@ class ConfigSettings(BaseModel):
                 raise ValueError(msg)
         return data
 
-    @field_validator("scenario_time_begin", "scenario_time_end", mode="before")
-    @classmethod
-    def _convert_datetimes(cls, v: Any) -> datetime | None:
-        return convert_datetime(v)
-
     @model_validator(mode="after")
     def _validate_time_params(self) -> ConfigSettings:
         "Check if episode duration and prediction_horizon (if not None) are a multiple"
@@ -152,6 +222,36 @@ class ConfigSettings(BaseModel):
 
         return self
 
+    @model_validator(mode="after")
+    def _validate_scenario_time_ranges(self) -> ConfigSettings:
+        """Check that the scenario time ranges cover the scenario duration when scenario files are given.
+
+        Must be defined after _validate_time_params, because it relies on the rounded episode duration
+        and prediction horizon.
+        """
+        if self.scenario_files is None:
+            return self
+
+        if self.scenario_time_begin is None or self.scenario_time_end is None:
+            msg = "Define scenario_time_begin and scenario_time_end in config [settings] section when using scenarios."
+            raise ValueError(msg)
+        self._check_scenario_time_range(self.scenario_time_begin, self.scenario_time_end, self.scenario_duration)
+
+        evaluation = self.evaluation
+        if (
+            evaluation is not None
+            and evaluation.scenario_time_begin is not None
+            and evaluation.scenario_time_end is not None
+        ):
+            self._check_scenario_time_range(
+                evaluation.scenario_time_begin,
+                evaluation.scenario_time_end,
+                self.scenario_duration,
+                label="evaluation ",
+            )
+
+        return self
+
     def model_post_init(self, _: Any) -> None:
         # Default values for environment
         self.environment.setdefault("verbose", self.verbose)
@@ -168,35 +268,39 @@ class ConfigSettings(BaseModel):
             msg += ", ".join(self.model_extra.keys())
             log.warning(msg)
 
+    @staticmethod
+    def _check_scenario_time_range(begin: datetime, end: datetime, duration: float, label: str = "") -> None:
+        """Check that a scenario time range is ordered and covers the requested duration.
+
+        :param begin: Beginning time of the scenario.
+        :param end: Ending time of the scenario.
+        :param duration: Duration in seconds the scenario must cover.
+        :param label: Prefix for error messages to identify the checked time range (e.g. "evaluation ").
+        :raises ValueError: If begin is after end or the time range is shorter than the duration.
+        """
+        scenario_timespan = (end - begin).total_seconds()
+        if scenario_timespan < 0:
+            msg = f"{label}scenario_time_begin must be smaller than or equal to scenario_time_end."
+            raise ValueError(msg)
+
+        if scenario_timespan < duration:
+            msg = (
+                f"Given {label}scenario time range from {begin} to {end}"
+                f" does not cover the requested duration of {duration} seconds."
+            )
+            raise ValueError(msg)
+
     def create_scenario_manager(self, scenarios_path: Path) -> None:
         """Create a ScenarioManager for the environment.
 
         :param scenarios_path: Path to the scenario files, default None.
         :type scenarios_path: Path
         """
-        if self.scenario_files is None:
-            # Don't create a scenario manager if no scenario files are given
+        # Don't create a scenario manager if no scenario files are given. If they are given,
+        # _validate_scenario_time_ranges guarantees that the scenario times are set (checked again for typing).
+        if self.scenario_files is None or self.scenario_time_begin is None or self.scenario_time_end is None:
             return
 
-        if self.scenario_time_begin is None or self.scenario_time_end is None:
-            msg = "Define scenario_time_begin and scenario_time_end in config [settings] section when using scenarios."
-            raise TypeError(msg)
-
-        scenario_timespan = (self.scenario_time_end - self.scenario_time_begin).total_seconds()
-        if scenario_timespan < 0:
-            msg = "scenario_time_begin must be smaller than or equal to scenario_time_end."
-            raise ValueError(msg)
-
-        duration = self.episode_duration
-        # When prediction horizon is defined the duration will include it
-        duration += self.prediction_horizon if self.prediction_horizon is not None else self.sampling_time
-
-        if scenario_timespan < duration:
-            msg = (
-                f"Given scenario time range from {self.scenario_time_begin} to {self.scenario_time_end}"
-                f" does not cover the requested duration of {duration} seconds."
-            )
-            raise ValueError(msg)
         scenario_configs = [
             ConfigCsvScenario(**f.model_dump(), scenarios_path=scenarios_path) for f in self.scenario_files
         ]
@@ -204,16 +308,27 @@ class ConfigSettings(BaseModel):
             scenario_configs=scenario_configs,
             start_time=self.scenario_time_begin,
             end_time=self.scenario_time_end,
-            total_time=duration,
+            total_time=self.scenario_duration,
             resample_time=self.sampling_time,
             use_random_time_slice=self.use_random_time_slice,
         )
 
+        # Separate scenario time range for evaluating the agent during learning
+        evaluation = self.evaluation
+        if (
+            evaluation is not None
+            and evaluation.scenario_time_begin is not None
+            and evaluation.scenario_time_end is not None
+        ):
+            self._eval_scenario_manager = CsvScenarioManager(
+                scenario_configs=scenario_configs,
+                start_time=evaluation.scenario_time_begin,
+                end_time=evaluation.scenario_time_end,
+                total_time=self.scenario_duration,
+                resample_time=self.sampling_time,
+                use_random_time_slice=self.use_random_time_slice,
+            )
+
     @classmethod
     def __get_pydantic_json_schema__(cls, core_schema: Any, handler: GetJsonSchemaHandler) -> JsonSchemaValue:
-        json_schema = handler(core_schema)
-        # Remove 'format': 'date-time' so the schema accepts flexible datetime strings like "2022-03-18 00:00"
-        for field in ("scenario_time_begin", "scenario_time_end"):
-            for entry in json_schema.get("properties", {}).get(field, {}).get("anyOf", []):
-                entry.pop("format", None)
-        return json_schema
+        return _drop_datetime_format(handler(core_schema))

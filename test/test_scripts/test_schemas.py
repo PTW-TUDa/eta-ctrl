@@ -18,6 +18,7 @@ CONFIG_FILES = [
     REPO_ROOT / "examples" / "damped_oscillator" / "config_learning.json",
     REPO_ROOT / "examples" / "damped_oscillator" / "config_conventional.json",
     REPO_ROOT / "examples" / "pendulum" / "config_learning.json",
+    REPO_ROOT / "examples" / "pendulum" / "config_learning_evaluation.json",
     REPO_ROOT / "examples" / "pendulum" / "config_conventional.json",
 ]
 
