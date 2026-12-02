@@ -1,0 +1,13 @@
+# Minimal experiment configuration for the EtaCtrl / EtaCtrlRun tests (test/test_core).
+[setup]
+environment_import = "test.resources.core.core_test_env.CoreTestEnv"
+agent_import = "test.resources.core.core_test_env.ConstantAgent"
+
+[settings]
+sampling_time = 1
+episode_duration = 3
+n_episodes_play = 2
+n_episodes_learn = 1
+save_model_every_x_episodes = 1
+seed = 42
+log_to_file = false

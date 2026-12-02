@@ -66,7 +66,7 @@ def merge_callbacks(*args: MaybeCallback) -> CallbackList:
         if isinstance(cb, BaseCallback):
             cb_list.append(cb)
         elif isinstance(cb, list):
-            merge_callbacks(*cb)
+            cb_list.extend(merge_callbacks(*cb).callbacks)
         elif cb is None:
             continue
         else:
