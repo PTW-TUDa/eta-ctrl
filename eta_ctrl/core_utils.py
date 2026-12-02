@@ -69,6 +69,8 @@ def vectorize_environment(
         n = 1
         log.warning("Setting number of environments to 1 because DummyVecEnv (default) is used.")
 
+    # Copy the settings to avoid mutating the (shared) configuration
+    env_settings = dict(env_settings)
     verbose = env_settings.pop("verbose", verbose)
 
     # Create the vectorized environment
@@ -155,6 +157,8 @@ def initialize_model(
     algo_kwargs = _check_tensorboard_log(tensorboard_log, log_path)
 
     # check if the agent takes all the default parameters.
+    # Copy the settings to avoid mutating the (shared) configuration
+    algo_settings = dict(algo_settings)
     algo_settings.setdefault("seed", seed)
 
     algo_params = inspect.signature(algo).parameters

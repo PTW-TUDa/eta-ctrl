@@ -1,0 +1,7 @@
+actions = [
+    {name = "u", low_value = -1.0, high_value = 1.0},
+]
+
+observations = [
+    {name = "x", low_value = -100.0, high_value = 100.0},
+]
