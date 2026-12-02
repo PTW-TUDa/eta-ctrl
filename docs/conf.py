@@ -62,7 +62,7 @@ html_static_path = ["_static"]
 copybutton_exclude = ".linenos, .gp"
 
 
-autodoc_mock_imports = ["opcua", "numpy.random", "pandas", "ju_extensions", "wetterdienst"]
+autodoc_mock_imports = ["opcua", "pandas", "ju_extensions", "wetterdienst"]
 autodoc_default_options = {"undoc-members": True, "member-order": "bysource"}
 
 intersphinx_mapping = {
@@ -70,7 +70,7 @@ intersphinx_mapping = {
     "stable_baselines3": ("https://stable-baselines3.readthedocs.io/en/master/", None),
     "numpy": ("https://numpy.org/doc/stable/", None),
     "pandas": ("https://pandas.pydata.org/docs/", None),
-    "torch": ("https://docs.pytorch.org/docs/2.10/", None),
+    "torch": ("https://docs.pytorch.org/docs/2.15/", None),
     "gymnasium": ("https://gymnasium.farama.org/", None),
 }
 

@@ -168,7 +168,7 @@ class PendulumEnv(BaseEnv, GymPendulum):
         if self.do_render:
             state = self.state.copy()
             self.state = (
-                [self.state["th"], self.state["th_dot"]] if not isinstance(state, np.ndarray) else state  # type: ignore[unreachable, assignment]
+                [self.state["th"], self.state["th_dot"]] if not isinstance(state, np.ndarray) else state  # type: ignore[assignment]
             )
             GymPendulum.last_u = self.last_u
             GymPendulum.render(self)

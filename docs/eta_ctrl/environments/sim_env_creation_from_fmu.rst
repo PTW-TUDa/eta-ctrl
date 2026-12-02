@@ -9,11 +9,11 @@ Using the SimEnvScaffolder
 The most powerful feature is the ability to create an environment template directly from an FMU file using the ``SimEnvScaffolder.from_fmu()`` class method.
 This method handles all the necessary setup with minimal configuration:
 
-Assuming you have already created an experiment repository, let's call it ``heater-control``. And you have installed it with poetry.
+These steps assume ETA Ctrl is installed in your uv project, here called ``heater-control``.
 
 1. Put ``heating_tank.fmu`` into the main folder ``heater_control`` or a sub-folder of it, e.g. ``heater_control/environments``.
-2. Run ``poetry run create_sim_env heater_control/heating_tank.fmu``
-    Alternatively, in a Python console ``poetry run python``, run
+2. Run ``uv run create-sim-env heater_control/heating_tank.fmu``.
+   Alternatively, start Python with ``uv run python`` and run:
 
 .. code-block:: python
 
@@ -44,8 +44,7 @@ These methods extract the inputs, outputs, and parameters from the FMU to TOML f
 
 .. code-block:: bash
 
-    poetry run export_fmu_state_config heater_control/heating_tank.fmu
-    poetry run export_fmu_parameters heater_control/heating_tank.fmu
+    uv run export-fmu-data heater_control/heating_tank.fmu
 
 
 This will create ``heating_tank_state_config.toml``, containing the top-level inputs and outputs, as well as  ``heating_tank_parameters.toml`` containing the parameters of the fmu.

@@ -23,21 +23,21 @@ This file is the source of truth for agent instructions in this repository.
 Experiments are driven by `EtaCtrl` (`eta_ctrl/core.py`), which takes a `Config` file. From the config, everything required is loaded — including `StateConfig` and `ScenarioManager`. Environments and agents are then prepared and run via `EtaCtrl.play()` or `EtaCtrl.learn()`.
 
 ## Runtime And Tooling Constraints
-- Python: `>=3.10.16,<3.13`
-- Package manager/build: Poetry (`poetry-core` backend)
+- Python: `>=3.11,<3.13`
+- Package manager/build: uv (`uv_build` backend)
 - Typing: mypy (strict for main package; tests excluded)
 - Lint/format: Ruff (line length 120; configured in `pyproject.toml`)
 - Tests: pytest (+ coverage config in `pyproject.toml`)
 
 ## Canonical Commands
-- Install deps: `poetry sync`
-- Run tests: `poetry run pytest`
-- Run tests (quiet): `poetry run pytest -q`
-- Lint: `poetry run ruff check`
-- Format check: `poetry run ruff format --check .`
-- Type check: `poetry run mypy --config-file pyproject.toml`
-- Pre-commit: `poetry run pre-commit run --all-files`
-- Docs build: `cd docs && make clean && make ci-html`
+- Install deps: `uv sync --locked`
+- Run tests: `uv run --locked pytest`
+- Run tests (quiet): `uv run --locked pytest -q`
+- Lint: `uv run --locked ruff check`
+- Format check: `uv run --locked ruff format --check .`
+- Type check: `uv run --locked mypy --config-file pyproject.toml`
+- Pre-commit: `uv run --locked pre-commit run --all-files`
+- Docs build: `uv run --locked make -C docs clean ci-html`
 
 ## CLI Entry Points
 - `create-sim-env` -> `scripts.fmu_cli:create_sim_env`

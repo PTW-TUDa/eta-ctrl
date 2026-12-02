@@ -1,24 +1,17 @@
 # syntax=docker/dockerfile:1
 
 ARG PYTHON_BASE_IMAGE=python:3.12-slim-trixie
+FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
 FROM ${PYTHON_BASE_IMAGE}
 
-ARG POETRY_VERSION=2.5.2
 ARG CI_IMAGE_REFRESH=1
 
-# Environment variables
 ENV APP_PATH="/usr/src/app" \
-    POETRY_HOME="/usr/local/poetry" \
-    VIRTUAL_ENV="/opt/eta-ctrl" \
-    POETRY_CACHE_DIR="/root/.cache/pypoetry" \
-    POETRY_NO_INTERACTION=1 \
-    POETRY_VIRTUALENVS_CREATE=false \
-    PIP_CACHE_DIR="/root/.cache/pip" \
-    PIP_NO_CACHE_DIR=off \
-    PIP_DISABLE_PIP_VERSION_CHECK=on \
-    PIP_DEFAULT_TIMEOUT=100
+    UV_PROJECT_ENVIRONMENT="/opt/eta-ctrl" \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_LINK_MODE=copy
 
-ENV PATH="${VIRTUAL_ENV}/bin:${POETRY_HOME}/bin:${PATH}"
+ENV PATH="${UV_PROJECT_ENVIRONMENT}/bin:${PATH}"
 
 WORKDIR ${APP_PATH}
 
@@ -26,18 +19,12 @@ RUN set -eux && \
     echo "Dependency image refresh ${CI_IMAGE_REFRESH}" && \
     apt-get update && \
     apt-get install -y --no-install-recommends git make curl && \
-    rm -rf /var/lib/apt/lists/* && \
-    /usr/local/bin/python -m venv "${POETRY_HOME}" && \
-    /usr/local/bin/python -m venv "${VIRTUAL_ENV}" && \
-    "${POETRY_HOME}/bin/pip" install --no-cache-dir "poetry==${POETRY_VERSION}"
+    rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml poetry.lock ${APP_PATH}/
+COPY --from=uv /uv /usr/local/bin/uv
+COPY pyproject.toml uv.lock ${APP_PATH}/
 
-# Resolve the CPU wheel at the version selected in the committed lockfile.
 RUN set -eux && \
-    torch_version="$(python -c 'import tomllib; print(next(p["version"] for p in tomllib.load(open("poetry.lock", "rb"))["package"] if p["name"] == "torch"))')" && \
-    poetry source add --priority explicit pytorch_cpu https://download.pytorch.org/whl/cpu && \
-    poetry add --lock --source pytorch_cpu "torch==${torch_version}+cpu" && \
-    poetry sync --no-root && \
-    python -c 'import sys, torch; assert torch.__version__ == sys.argv[1] and torch.version.cuda is None' "${torch_version}+cpu" && \
-    rm -rf "${APP_PATH}"/* "${POETRY_CACHE_DIR}"/* "${PIP_CACHE_DIR}"/*
+    uv sync --locked --no-cache --no-install-project --python /usr/local/bin/python && \
+    python -c 'import torch; assert torch.version.cuda is None and torch.version.hip is None' && \
+    rm pyproject.toml uv.lock

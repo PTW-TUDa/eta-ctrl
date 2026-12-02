@@ -33,7 +33,7 @@ class Split1d(th.nn.ModuleList):
     :param net_arch: List of torch.nn Modules. Each value of this list corresponds to one value of the 'sizes' list.
     """
 
-    def __init__(self, in_features: int, sizes: Sequence[None | int], net_arch: Sequence[th.nn.Module]) -> None:
+    def __init__(self, in_features: int, sizes: Sequence[int | None], net_arch: Sequence[th.nn.Module]) -> None:
         super().__init__()
 
         self.sizes = self.get_full_sizes(in_features, sizes)
@@ -76,7 +76,7 @@ class Split1d(th.nn.ModuleList):
         return th.cat(outputs, dim=1)
 
     @staticmethod
-    def get_full_sizes(in_features: int, sizes: Iterable[None | int]) -> list[int]:
+    def get_full_sizes(in_features: int, sizes: Iterable[int | None]) -> list[int]:
         """Use in_features and the sizes list to determine the missing value in 'sizes' in case 'sizes' contains a
         None value (see class description for more information on how a None value in 'sizes' is interpreted.
 

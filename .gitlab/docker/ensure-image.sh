@@ -18,11 +18,11 @@ base_image="$base_tag@$base_digest"
 builder_digest=${CI_KANIKO_BUILDER_IMAGE##*@}
 
 # Hash the build recipe and its inputs so lookup-only refactors can reuse the image.
-file_hashes=$(sha256sum poetry.lock pyproject.toml "$dockerfile" "$build_script")
+file_hashes=$(sha256sum uv.lock pyproject.toml "$dockerfile" "$build_script")
 input_hash=$(printf '%s\n' "$file_hashes" "$base_image" "$platform" \
-    "$POETRY_VERSION" "$CI_IMAGE_REFRESH" "$builder_digest" |
+    "$CI_IMAGE_REFRESH" "$builder_digest" |
     sha256sum)
-image_tag="py${PYTHON_VERSION}-poetry${POETRY_VERSION}-${input_hash%% *}"
+image_tag="py${PYTHON_VERSION}-uv-${input_hash%% *}"
 image="$CI_IMAGE_REPOSITORY:$image_tag"
 
 # A missing tag needs a build. Every other registry error must be reported.

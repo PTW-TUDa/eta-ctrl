@@ -65,7 +65,8 @@ if [ -z "$MR_IID" ]; then
 fi
 
 # Generate the Changelog from the Gitlab API
-CHANGELOG_RESPONSE=$(api_request GET "/repository/changelog?from=${LAST_VERSION_RELEASE_SHA}&version=$(poetry version -s)")
+PROJECT_VERSION=$(uv version --short) || exit 1
+CHANGELOG_RESPONSE=$(api_request GET "/repository/changelog?from=${LAST_VERSION_RELEASE_SHA}&version=${PROJECT_VERSION}")
 
 if [[ "$CHANGELOG_RESPONSE" == *"Failed to generate the changelog"* ]]; then
   echo "Failed to generate changelog, has the version been updated?"

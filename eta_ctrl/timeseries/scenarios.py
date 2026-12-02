@@ -46,7 +46,7 @@ def import_scenario_config(
 
     # Resample before slicing to possibly get more context
     data = timeseries.df_resample(data, resample_time, missing_data=scenario_config.interpolation_method)
-    data = data[slice_begin:slice_end].copy()  # type: ignore[misc]
+    data = data[slice_begin:slice_end].copy()
     scaling = scenario_config.scale_factors
     col_names = {}
     for col in data.columns:
