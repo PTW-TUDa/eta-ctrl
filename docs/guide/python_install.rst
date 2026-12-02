@@ -12,8 +12,20 @@ Installation of Python
 If you do not already have it, install Python (64 Bit) on your device. ETA Ctrl supports Python versions between
 **3.11** and **3.12**.
 
-Below, the installation is illustrated using Python 3.11.x, 64 Bit. You can install Python for
-Windows from `python.org <https://www.python.org/downloads/windows/>`_
+For a new installation, use the latest Python 3.12 security release. Python 3.11 and 3.12
+security releases are published as source archives on python.org. On Windows, use a distributor
+that supplies current 64-bit builds, such as `uv-managed Python
+<https://docs.astral.sh/uv/guides/install-python/>`_.
+
+.. code-block:: console
+
+    $ uv python install 3.12
+    $ uv python find 3.12
+
+Use the reported interpreter path when :ref:`selecting the Python environment in uv <managing_uv_environments>`.
+
+The screenshots below illustrate the traditional Windows installer for Python 3.11.x from
+`python.org <https://www.python.org/downloads/windows/>`_.
 
 .. figure:: figures/1_DownloadFiles.png
    :scale: 80 %

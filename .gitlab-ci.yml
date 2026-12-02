@@ -27,7 +27,6 @@ include:
   - local: .gitlab/docker/build-images.gitlab-ci.yml
 
 variables:
-  POETRY_VERSION: "2.5.2"
   CI_IMAGE_REPOSITORY: "$CI_REGISTRY_IMAGE/ci-deps"
   CI_IMAGE_REFRESH: "1"
   # Let xdist use the available CPU cores, but cap CI at four workers so smaller runners are not forced to oversubscribe.
@@ -45,15 +44,15 @@ default:
     - rm -rf docs/_build docs/_stubs
     - ls -la
     # The image already contains the locked dependencies. Install this checkout.
-    - poetry install --only-root
+    - uv sync --locked --inexact --only-install-project --python /usr/local/bin/python
 
 
-poetry:
+dependency-lock:
   stage: setup
   before_script: []
   script:
-    - poetry --version
-    - poetry check --lock --strict
+    - uv --version
+    - uv lock --check
 
 ruff:
   stage: check
@@ -146,28 +145,28 @@ deploy-local:
   extends: .deploy
   # Credentials for local repository
   variables:
-    PASSWORD: '${CI_JOB_TOKEN}'
-    USERNAME: 'gitlab-ci-token'
+    UV_PUBLISH_PASSWORD: "$CI_JOB_TOKEN"
+    UV_PUBLISH_USERNAME: "gitlab-ci-token"
   script:
     - rm -rf dist build
-    - poetry config repositories.eta-fabrik $CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/pypi
-    - poetry publish --build --username $USERNAME --password $PASSWORD --repository eta-fabrik
+    - uv build --no-sources
+    - uv publish --publish-url "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/pypi"
 
 # build the sources
 deploy-pypi:
   extends: .deploy
   # Credentials for pypi repository
   variables:
-    PASSWORD: '${PYPI_UPLOAD_TOKEN}'
-    USERNAME: '__token__'
+    UV_PUBLISH_PASSWORD: "$PYPI_UPLOAD_TOKEN"
+    UV_PUBLISH_USERNAME: "__token__"
   needs:
     - deploy-local
     - ensure-dependency-image
   script:
     - rm -rf dist
-    - poetry publish --build --username $USERNAME --password $PASSWORD
+    - uv build --no-sources
+    - uv publish
   artifacts:
     name: "eta_ctrl-build-$CI_COMMIT_REF_NAME-$CI_JOB_STATUS"
     paths:
       - dist/
-      - eta_ctrl.egg-info/

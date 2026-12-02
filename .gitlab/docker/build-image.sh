@@ -12,7 +12,6 @@ exec /kaniko/executor \
     --destination "$image" \
     --custom-platform "$platform" \
     --build-arg "PYTHON_BASE_IMAGE=$base_image" \
-    --build-arg "POETRY_VERSION=$POETRY_VERSION" \
     --build-arg "CI_IMAGE_REFRESH=$CI_IMAGE_REFRESH" \
     --cache=true \
     --cache-repo "${CI_IMAGE_REPOSITORY}/cache-osscontainertools" \

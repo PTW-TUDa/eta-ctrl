@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import datetime
+import datetime as dt
 from os import PathLike
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 # Other custom types:
 Path = str | PathLike
 Number = float | int | np.floating | np.signedinteger | np.unsignedinteger
-TimeStep = int | float | datetime.timedelta
+TimeStep = int | float | dt.timedelta
 
 FillMethod = Literal["ffill", "bfill", "interpolate", "asfreq"]
 InferDatetimeType = Literal["string", "dates"]

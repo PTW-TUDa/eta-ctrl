@@ -3,7 +3,7 @@
 Installation and Guide for Developers
 =================================================================================
 
-This section describes how to install *ETA Ctrl* using *poetry*, and how to contribute to development.
+This section describes how to set up *ETA Ctrl* with *uv* and contribute to development.
 
 Contributing to development
 -----------------------------
@@ -22,48 +22,14 @@ uninstall ETA Ctrl from the other projects virtual environment and add the path 
     sys.path.append("<path to local ETA Ctrl repository>")
 
 
-.. _install_poetry:
+.. _install_uv:
 
-Installing Poetry
---------------------
-This project is being managed by `Poetry  <https://python-poetry.org/docs/#installation>`_.
-It's a tool for Python dependency management and packaging.
-In order to install the development environment, you need to install Poetry first.
+Installing uv
+-------------
 
-Open a terminal for the next steps (such as PowerShell)
-
- .. note::
-    Depending on where the relevant folders for the installation are located on your OS,
-    the terminal may need to be executed as administrator / root.
-
-It's recommended to install Poetry with pipx. This will install Poetry in an isolated environment.
-If you don't have pipx installed, you can install it with pip:
-
-.. code-block:: console
-
-    $ python -m pip install pipx
-    $ python -m pipx ensurepath
-
-Then install Poetry with pipx:
-
-.. code-block:: console
-
-    $ pipx install poetry==2.5.2
-
-
-.. note::
-    Poetry will initially use the Python version that it has been installed with.
-    To change the Python version, see :ref:`managinv_environments_poetry`.
-
-By default, Poetry will create its own virtual environment for each project.
-Only if there is already a virtual environment called ".venv" in the project folder, Poetry will use it.
-The virtual environments will be installed in:
-
-.. code-block:: none
-
-    C:\Users\<username>\AppData\Local\pypoetry\Cache\virtualenvs\
-
-For more information, see the `Poetry documentation <https://python-poetry.org/docs/#installing-with-pipx>`_.
+Install uv using the `uv installation guide <https://docs.astral.sh/uv/getting-started/installation/>`_.
+CI uses uv 0.13.10. Check your version with ``uv --version``. See
+:ref:`managing_uv_environments` to select a supported Python interpreter.
 
 
 Installation of ETA Ctrl
@@ -89,16 +55,16 @@ After this, navigate to the root directory **eta-ctrl**
 
    $ cd eta-ctrl
 
-\.. and install the project via poetry with the
-extra *develop* . This includes all requirements plus everything required for development
-and continuous integration checks:
+Install the project from the lockfile. The default development group includes
+the tools for CI checks, the documentation dependencies, and the examples:
 
 .. code-block:: console
 
-   $ poetry install
+   $ uv sync
 
 .. note::
-    Updating the project dependencies is done with the same command.
+    Run ``uv sync`` after pulling an updated lockfile.
+    See :ref:`refresh_dependencies` to update the lockfile itself.
 
 
 We use pre-commit to check code before committing. Therefore, after the installation completes,
@@ -107,7 +73,7 @@ This ensures that your commits will be checked and formatted automatically.
 
 .. code-block:: console
 
-    $ poetry run pre-commit install
+    $ uv run pre-commit install
 
 .. figure:: figures/11_PreCommit.png
     :width: 600
@@ -119,43 +85,29 @@ This ensures that your commits will be checked and formatted automatically.
 
     When using pre-commit for the first time, it will take longer as it will install all the hooks.
 
-| When using an IDE or code editor, make sure that it uses the virtual environment managed by Poetry.
-| For PyCharm, see: https://www.jetbrains.com/help/pycharm/poetry.html#poetry-env
-| For VS Code, see: https://code.visualstudio.com/docs/python/environments
+Select the Python interpreter in the project's ``.venv`` directory when
+configuring your IDE. See the `VS Code Python environments guide
+<https://code.visualstudio.com/docs/python/environments>`_.
 
-.. _managinv_environments_poetry:
+.. _managing_uv_environments:
 
-Managing Environments with Poetry
------------------------------------
+Managing environments with uv
+-----------------------------
 
-You can run commands in the virtual environment by using the following command:
-
-.. code-block:: console
-
-    $ poetry run <command>
-
-
-To check which Python version Poetry is using and get the path of that environment,
-execute the following command:
+uv creates a ``.venv`` in the checkout. Run commands in that environment
+with ``uv run``. To list interpreters or select a different supported
+Python version, run:
 
 .. code-block:: console
 
-    $ poetry env info
+    $ uv python list --only-installed
+    $ uv sync --python 3.12
+    $ uv run python --version
 
-You can change the Python version Poetry uses with:
-
-.. code-block:: console
-
-    $ poetry env use <full python path>
-
-To list all available Python versions on Windows, run:
-
-.. code-block:: console
-
-    $ py -0p
-
-
-For more information, see the `Poetry docs <https://python-poetry.org/docs/managing-environments>`_.
+Pass the full path to a Python executable to ``--python`` to select a particular
+installation. Local development and CI use the PyTorch CPU index on all supported
+platforms. For a separate user environment with hardware-specific PyTorch, see
+:ref:`torch_backend_selection`.
 
 
 .. _testing_your_code:
@@ -167,7 +119,7 @@ folder of the *ETA Ctrl* repository and executing the following command in a ter
 
 .. code-block:: console
 
-    $ poetry run pytest
+    $ uv run pytest
 
 Or if you have the virtual environment already activated:
 
@@ -179,18 +131,45 @@ The CI pipeline runs tests in parallel with ``pytest-xdist``. To mirror this loc
 
 .. code-block:: console
 
-    $ poetry run pytest -n auto --maxprocesses 4 --dist loadscope
+    $ uv run pytest -n auto --maxprocesses 4 --dist loadscope
 
 If you are debugging a failing test and want normal single-process execution, omit the
 xdist arguments or pass ``-n 0``.
 
 
+.. _refresh_dependencies:
+
+Refreshing Python and dependencies
+----------------------------------
+
+1. Inspect the release notes and package metadata for new Python versions and dependency releases.
+   Check direct and transitive Python constraints, and verify Windows and Linux wheels for the
+   native packages in the runtime dependencies and the ``examples`` extra.
+2. Adjust the constraints in ``pyproject.toml`` and update the lockfile with
+   ``uv lock --upgrade-package <package>``. Use ``uv lock --upgrade`` for a
+   complete dependency refresh. Review version changes and Python markers.
+3. Repeat the install and tests in a clean environment for each supported Python minor version.
+   Include the ``examples`` extra and ``docs`` group so that the checks cover PPO training and model reload,
+   Pyomo and CPLEX, FMU simulation, scenario resampling, and documentation.
+4. Run the static checks and build the documentation. Record version ceilings and any changes
+   to behavior in the merge request.
+
+.. code-block:: console
+
+    $ uv lock --check
+    $ uv sync --python <new python version>
+    $ uv run pytest -n auto --maxprocesses 4 --dist loadscope -o log_cli=0
+    $ uv run pre-commit run --all-files
+    $ uv run make -C docs clean ci-html
+
 Editing this documentation
 -----------------------------
 
 Sphinx is used as a documentation-generator. The relevant files are located in the *docs*
-folder of the repository. If you correctly installed *ETA Ctrl* with the develop
-extension, sphinx should already be installed.
+folder of the repository. The default development environment includes Sphinx
+through the ``docs`` dependency group. To build with only that group, run
+``uv run --no-default-groups --group docs make -C docs ci-html`` from
+the repository root.
 
 You can edit the *.rst-files* in the *docs* folder. A simple text editor is sufficient for this.
 A helpful start for learning the syntax can be found `here <https://www.sphinx-doc.org/en/master/usage/restructuredtext/basics.html>`_.
@@ -199,7 +178,7 @@ For test purposes, navigate to the *docs* folder and execute the following comma
 
 .. code-block:: console
 
-    $ poetry run make html
+    $ uv run make html
 
 This creates a folder named *_build* (inside the *docs* folder) which allows the HTML pages to
 be previewed locally. This folder will not be committed to git. Re-execute this command each
@@ -236,10 +215,11 @@ The directory *.gitlab/docker* contains the Dockerfile used to build the depende
 images for the CI/CD pipeline. These images are stored in **Packages & Registries >
 Container Registry** and are used by the GitLab jobs defined in *.gitlab-ci.yml*.
 
-The image jobs look up a tag of the form ``ci-deps:py3.12-poetry2.5.2-<sha256>``.
-The hash covers ``pyproject.toml``, ``poetry.lock``, the Dockerfile, ``build-image.sh``,
+The image jobs look up a tag of the form ``ci-deps:py3.12-uv-<sha256>``.
+The hash covers ``pyproject.toml``, ``uv.lock``, the Dockerfile with its pinned
+uv image, ``build-image.sh``,
 the resolved Python base image digest, the builder image digest, the target platform, the
-Poetry version, and ``CI_IMAGE_REFRESH``. Identical inputs share an image across branches.
+``CI_IMAGE_REFRESH``. Identical inputs share an image across branches.
 Source and documentation changes outside these inputs reuse the existing tag. The lookup
 and handoff are in ``ensure-image.sh``.
 
@@ -264,20 +244,14 @@ run ``publish-ci-builder`` with ``CI_RETAIN_CURRENT_BUILDER=1`` on the updated
 branch to move the retention tag to the new digest. Image jobs use the digest
 from CI configuration.
 
-Increment ``CI_IMAGE_REFRESH`` in ``.gitlab-ci.yml`` to refresh the installed OS packages
-or Poetry's own dependencies when the other inputs are unchanged.
+Increment ``CI_IMAGE_REFRESH`` in ``.gitlab-ci.yml`` to refresh the installed OS
+packages when the other inputs are unchanged.
 
-The image build uses Poetry 2.5.2 and selects the CPU wheel at the PyTorch version in
-``poetry.lock``. Poetry resolves the CPU source in the build container and
-``poetry sync --no-root`` installs the dependencies in a separate project environment.
-The jobs use that environment and install the current
-checkout with ``poetry install --only-root``. The checkout retains the committed
-``pyproject.toml`` and ``poetry.lock``, including for package builds and publication.
-
-The setup job uses ``poetry check --lock --strict`` to check that the lockfile matches
-the declared dependencies. A new resolution can reorder equivalent platform markers.
-The image builds check that the dependency set can be installed and import the expected
-CPU wheel on both Python versions.
+The image build installs locked dependencies with ``uv sync --locked --no-install-project``
+and checks that PyTorch reports a CPU-only build. CI jobs install the current checkout
+into that environment. The setup job runs ``uv lock --check``. Release jobs build the
+wheel and source distribution with ``uv build --no-sources`` and upload them with
+``uv publish``.
 
 To debug a build locally, build an image under a local tag.
 

@@ -3,12 +3,8 @@
 Installation for Users
 ================================================
 
-This section explains how to install the ETA Ctrl Functions for usage only. For instructions
-what to consider during the installation process if you want to contribute to development of
-the utility functions, please see the development guide :ref:`development`.
-
-You can install the basic package (without *ETA Ctrl*) or the entire library, both options are
-shown below.
+This guide covers installing ETA Ctrl as a user. For a development checkout using
+``uv sync``, see :ref:`development`.
 
 .. _create_virtual_environment:
 
@@ -51,10 +47,36 @@ any adjustments.
    Some IDEs (Integrated Development Environments) such as PyCharm or code editors like VS Code
    will automate the activation of the virtual environment for you.
 
+Installing with the standard CPU backend
+----------------------------------------
+
+With :ref:`uv installed <install_uv>` and a fresh virtual environment active, install
+ETA Ctrl from PyPI with the CPU build of PyTorch:
+
+.. code-block:: console
+
+   $ uv pip install --torch-backend=cpu eta-ctrl
+
+.. _torch_backend_selection:
+
+Installation with automatic PyTorch backend selection
+-----------------------------------------------------
+
+With :ref:`uv installed <install_uv>` and a fresh virtual environment active, install ETA Ctrl from PyPI.
+
+.. code-block:: console
+
+   $ uv pip install --torch-backend=auto eta-ctrl
+
+Automatic backend selection lets you use a supported GPU for reinforcement learning
+without choosing a PyTorch build yourself. uv checks your hardware and drivers
+and installs the CPU build if it finds no compatible GPU. See the
+`uv PyTorch guide <https://docs.astral.sh/uv/guides/integration/pytorch/#automatic-backend-selection>`_.
+
 Installation via pip
 ------------------------------
 
-You can install `eta_ctrl` using pip:
+With plain pip, the available PyTorch build depends on your platform and package index:
 
 .. code-block:: console
 
@@ -66,14 +88,9 @@ It's recommended to install the package in a virtual environment. See :ref:`crea
 
    ETA Ctrl supports Python versions between 3.11 and 3.12 (inclusive).
 
-There are multiple classes of optional requirements. If you would like to use some of the optional components, please install one or more of the following:
-
-- *ETA Ctrl*: Contains dependencies for the optimization part of the framework
-- *examples*: Dependencies required to run the examples
-- *develop*: All of the above and additional dependencies for the continuous integration processes. Required when performing development work on ETA Ctrl.
-
-The optional requirements can be installed using pip. For example:
+To install the additional dependencies used by the examples, include the
+``examples`` extra.
 
 .. code-block:: console
 
-   $ pip install eta_ctrl[eta-x]
+   $ pip install "eta-ctrl[examples]"
