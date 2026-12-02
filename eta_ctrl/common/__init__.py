@@ -21,6 +21,7 @@ from .logging import (
 from .sb3_extensions.schedules import LinearSchedule as LinearSchedule
 
 if TYPE_CHECKING:
+    from .sb3_extensions.callbacks import SaveVecNormalizeCallback as SaveVecNormalizeCallback
     from .sb3_extensions.extractors import CustomExtractor as CustomExtractor
     from .sb3_extensions.policies import NoPolicy as NoPolicy
     from .sb3_extensions.processors import (
@@ -30,6 +31,10 @@ if TYPE_CHECKING:
 
 
 def __getattr__(name: str) -> object:
+    if name == "SaveVecNormalizeCallback":
+        from .sb3_extensions.callbacks import SaveVecNormalizeCallback  # noqa: PLC0415
+
+        return SaveVecNormalizeCallback
     if name == "CustomExtractor":
         from .sb3_extensions.extractors import CustomExtractor  # noqa: PLC0415
 

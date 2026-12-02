@@ -184,6 +184,56 @@ The configuration options in the settings section are the following.
 .. autopydantic_model:: eta_ctrl.config.config_settings::ConfigSettings
     :no-index:
 
+.. _eta_experiment_evaluation:
+
+Evaluating the agent during learning
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+During learning, the rewards of an agent are based on sampled (exploratory) actions, which makes the learning
+progress hard to judge. If the optional ``evaluation`` section is set in the settings, the agent is periodically
+evaluated with deterministic actions in a separate environment, using the *EvalCallback* of *stable_baselines3*.
+Evaluation only runs during learning, not when playing.
+
+``eval_every_x_episodes`` sets the evaluation interval in units of full-length training episodes.
+Each vector step advances all training environments once, so evaluation runs every
+``max(1, (eval_every_x_episodes * steps_per_episode) // n_environments)`` vector steps,
+using the actual number of training environments. Early termination or truncation can increase the
+number of episodes completed within that interval. For example, with two environments, ten steps per
+full episode, and ``eval_every_x_episodes = 2``, evaluation runs after ten vector steps (20 training
+steps). If each episode ends after five steps, four episodes finish before that evaluation.
+
+By default, the evaluation environment uses the same scenario time range as the training. To check how well the
+agent transfers to unseen data, set ``scenario_time_begin`` and ``scenario_time_end`` in the ``evaluation`` section
+as well. A separate :ref:`ScenarioManager <timeseries>` is then created for the evaluation environment, using the
+same ``scenario_files`` and ``use_random_time_slice`` setting as the training. The evaluation time range has to cover
+at least one episode, just like the training time range.
+
+.. code-block:: json
+
+    "settings": {
+        "scenario_time_begin": "2026-03-18 00:00",
+        "scenario_time_end": "2026-03-25 00:00",
+        "evaluation": {
+            "eval_every_x_episodes": 20,
+            "n_eval_episodes": 5,
+            "scenario_time_begin": "2026-03-25 00:00",
+            "scenario_time_end": "2026-03-28 00:00"
+        }
+    }
+
+The mean reward of each evaluation is logged to tensorboard (``eval/mean_reward``). The following files are stored
+in :attr:`RunInfo.eval_path <eta_ctrl.config.RunInfo.eval_path>` (``<run name>_eval`` in the series results folder,
+configurable with ``eval_relpath`` in the ``paths`` section):
+
+* ``evaluations.npz``: Results of all evaluations.
+* ``best_model.zip``: The model with the highest mean evaluation reward so far.
+* ``vec_normalize.pkl``: The normalization data belonging to the best model (only if the environments are
+  normalized).
+
+A complete example configuration is ``examples/pendulum/config_learning_evaluation.json``.
+
+.. autopydantic_model:: eta_ctrl.config.config_settings::ConfigEvaluation
+    :no-index:
+
 Configuration for optimization runs
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 While the *Config* object describes the experiment itself, every individual optimization run (for

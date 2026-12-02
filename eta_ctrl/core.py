@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from typing import Any
 
     from stable_baselines3.common.base_class import BaseAlgorithm
+    from stable_baselines3.common.callbacks import EvalCallback
     from stable_baselines3.common.type_aliases import MaybeCallback
     from stable_baselines3.common.vec_env import VecEnv, VecNormalize
     from stable_baselines3.common.vec_env.base_vec_env import VecEnvObs
@@ -105,9 +106,18 @@ class EtaCtrl:
             run_description,
         )
 
-        with self.prepare_environments(run_info=run_info, training=training, reset=reset) as environments:
+        with (
+            self.prepare_eval_environments(run_info=run_info, training=training) as eval_environments,
+            self.prepare_environments(run_info=run_info, training=training, reset=reset) as environments,
+        ):
             model = self.prepare_model(environments=environments, run_info=run_info, reset=reset)
-            yield EtaCtrlRun(config=self.config, run_info=run_info, model=model, environments=environments)
+            yield EtaCtrlRun(
+                config=self.config,
+                run_info=run_info,
+                model=model,
+                environments=environments,
+                eval_environments=eval_environments,
+            )
 
     def _create_run_info(self, series_name: str, run_name: str, run_description: str = "") -> RunInfo:
         """Create the run info of a single run, create its results folders and start logging to file.
@@ -226,6 +236,69 @@ class EtaCtrl:
             norm_wrapper_reward=self.config.setup.norm_wrapper_reward,
         )
 
+    @contextmanager
+    def prepare_eval_environments(
+        self, *, run_info: RunInfo, training: bool = True
+    ) -> Generator[VecEnv | VecNormalize | None, None, None]:
+        """Context manager which creates the evaluation environments and closes them after it exits.
+
+        Evaluation environments are only created for training and if ``settings.evaluation`` is configured,
+        otherwise None is yielded.
+
+        :param run_info: Run info of the run the environments belong to.
+        :param training: Should preparation be done for training/learning
+        """
+        if not training or self.config.settings.evaluation is None:
+            yield None
+            return
+
+        eval_environments = self._prepare_eval_environments(run_info=run_info)
+        try:
+            yield eval_environments
+        finally:
+            log.debug("Closing evaluation environments.")
+            eval_environments.close()
+
+    def _prepare_eval_environments(self, *, run_info: RunInfo) -> VecEnv | VecNormalize:
+        """Vectorize and prepare a single environment for evaluating the agent during learning.
+
+        The environment is wrapped the same way as the training environments, which is required by
+        stable_baselines3 to synchronize the normalization statistics before each evaluation.
+
+        :param run_info: Run info of the run the environments belong to.
+        :return: Vectorized evaluation environment.
+        """
+        from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize  # noqa: PLC0415
+
+        # Copy, because vectorize_environment modifies the settings dictionary
+        env_settings = dict(self.config.settings.environment)
+        # Evaluate on a separate scenario time range, if configured
+        eval_scenario_manager = self.config.settings.eval_scenario_manager
+        if eval_scenario_manager is not None:
+            env_settings["scenario_manager"] = eval_scenario_manager
+
+        eval_environments = vectorize_environment(
+            env=self.config.setup.environment_class,
+            run_info=run_info,
+            env_settings=env_settings,
+            # Evaluation episodes are not rendered
+            callback=lambda _env: None,
+            verbose=self.config.settings.verbose,
+            vectorizer=DummyVecEnv,
+            n=1,
+            seed=self.config.settings.seed,
+            # Keep environment ids unique, so evaluation does not overwrite files of training environments
+            env_id_offset=self.config.settings.n_environments,
+            training=False,
+            # A monitor wrapper is always used, so the reported evaluation rewards are not normalized
+            monitor_wrapper=True,
+            norm_wrapper_obs=self.config.setup.norm_wrapper_obs,
+            norm_wrapper_reward=self.config.setup.norm_wrapper_reward,
+        )
+        if isinstance(eval_environments, VecNormalize):
+            eval_environments.norm_reward = False
+        return eval_environments
+
     def learn(
         self,
         *,
@@ -283,10 +356,16 @@ class EtaCtrlRun:
     :param run_info: Run info (identity and paths) of this run.
     :param model: Agent to execute the run with.
     :param environments: Vectorized environments to execute the run in.
+    :param eval_environments: Vectorized environments to evaluate the agent in during learning (optional).
     """
 
     def __init__(
-        self, config: Config, run_info: RunInfo, model: BaseAlgorithm, environments: VecEnv | VecNormalize
+        self,
+        config: Config,
+        run_info: RunInfo,
+        model: BaseAlgorithm,
+        environments: VecEnv | VecNormalize,
+        eval_environments: VecEnv | VecNormalize | None = None,
     ) -> None:
         #: Configuration of the experiment this run belongs to.
         self.config = config
@@ -296,6 +375,8 @@ class EtaCtrlRun:
         self.model = model
         #: Vectorized environments of this run.
         self.environments = environments
+        #: Vectorized environments for evaluation during learning (None if evaluation is disabled).
+        self.eval_environments = eval_environments
 
     def __str__(self) -> str:
         """Human-readable string representation of EtaCtrlRun."""
@@ -335,6 +416,7 @@ class EtaCtrlRun:
                 save_path=str(self.run_info.models_path),
                 name_prefix=self.run_info.name,
             ),
+            self._create_eval_callback(),
             callbacks,
         )
 
@@ -365,6 +447,37 @@ class EtaCtrlRun:
 
         self._save_model()
         log.info(f"Learning finished: {self.run_info.series} / {self.run_info.name}")
+
+    def _create_eval_callback(self) -> EvalCallback | None:
+        """Create the callback which evaluates the agent with deterministic actions during learning.
+
+        The callback saves the evaluation results and the best model (and its normalization data) to
+        :attr:`RunInfo.eval_path <eta_ctrl.config.RunInfo.eval_path>`.
+
+        :return: Evaluation callback or None if evaluation is disabled.
+        """
+        evaluation = self.config.settings.evaluation
+        if evaluation is None or self.eval_environments is None:
+            return None
+
+        from stable_baselines3.common.callbacks import EvalCallback  # noqa: PLC0415
+
+        from eta_ctrl.common.sb3_extensions.callbacks import SaveVecNormalizeCallback  # noqa: PLC0415
+
+        # EvalCallback counts calls of the vectorized environment and each call steps all training environments.
+        steps_between_evals = self.config.settings.steps_per_episode * evaluation.eval_every_x_episodes
+        eval_freq = max(steps_between_evals // self.environments.num_envs, 1)
+
+        return EvalCallback(
+            self.eval_environments,
+            callback_on_new_best=SaveVecNormalizeCallback(self.run_info.best_vec_normalize_path),
+            n_eval_episodes=evaluation.n_eval_episodes,
+            eval_freq=eval_freq,
+            log_path=str(self.run_info.eval_path),
+            best_model_save_path=str(self.run_info.eval_path),
+            deterministic=True,
+            verbose=self.model.verbose,
+        )
 
     def _save_model(self) -> None:
         """Save the model and, if the environments are normalized, the normalization data."""

@@ -32,6 +32,7 @@ def vectorize_environment(
     n: int = 1,
     seed: int | None = None,
     *,
+    env_id_offset: int = 0,
     training: bool = False,
     reset: bool = False,
     monitor_wrapper: bool = False,
@@ -47,6 +48,8 @@ def vectorize_environment(
     :param verbose: Logging verbosity to use in the environment.
     :param vectorizer: Vectorizer class to use for vectorizing the environments.
     :param n: Number of vectorized environments to create.
+    :param env_id_offset: Offset added to the environment ids (which start at 1). Use this to keep ids unique when
+                          creating additional environments, e.g. for evaluation.
     :param training: Flag to identify whether the environment should be initialized for training or playing. If true,
                      it will be initialized for training.
     :param reset: Should new normalization data be created? If true, and a normalization wrapper is used, an
@@ -75,7 +78,7 @@ def vectorize_environment(
 
     # Create the vectorized environment
     def create_env(env_id: int) -> Env:
-        env_id += 1
+        env_id += 1 + env_id_offset
         return env(env_id=env_id, run_info=run_info, verbose=verbose, callback=callback, seed=seed, **env_settings)
 
     envs: VecEnv | VecNormalize

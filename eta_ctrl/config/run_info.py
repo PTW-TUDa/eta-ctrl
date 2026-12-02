@@ -114,6 +114,24 @@ class RunInfo(BaseModel):
         """Absolute path to model checkpoints."""
         return self.series_results_path / self.paths.models_relpath
 
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def eval_path(self) -> pathlib.Path:
+        """Absolute path to evaluation results and the best model of the run."""
+        return self.series_results_path / f"{self.name}_{self.paths.eval_relpath}"
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def best_model_path(self) -> pathlib.Path:
+        """Absolute path to the best model found during evaluation (name is fixed by stable_baselines3)."""
+        return self.eval_path / "best_model.zip"
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def best_vec_normalize_path(self) -> pathlib.Path:
+        """Absolute path to the SB3 normalization wrapper information belonging to the best model."""
+        return self.eval_path / self.paths.vec_normalize_filename
+
     def __str__(self) -> str:
         """Human-readable string representation of RunInfo."""
         return f"RunInfo(series='{self.series}', name='{self.name}')"
@@ -155,4 +173,7 @@ class RunInfo(BaseModel):
             "vec_normalize_path": self.vec_normalize_path,
             "log_output_path": self.log_output_path,
             "models_path": self.models_path,
+            "eval_path": self.eval_path,
+            "best_model_path": self.best_model_path,
+            "best_vec_normalize_path": self.best_vec_normalize_path,
         }

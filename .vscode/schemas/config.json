@@ -126,6 +126,54 @@
             "title": "ConfigCsvScenario",
             "type": "object"
         },
+        "ConfigEvaluation": {
+            "additionalProperties": false,
+            "description": "Helper class, which is part of `ConfigSettings`, for evaluation parameters.",
+            "properties": {
+                "eval_every_x_episodes": {
+                    "default": 10,
+                    "description": "Evaluation interval in full-length training episodes (default: 10). Training steps across all\nenvironments determine the interval, even when episodes terminate or truncate early.",
+                    "minimum": 1,
+                    "title": "Eval Every X Episodes",
+                    "type": "integer"
+                },
+                "n_eval_episodes": {
+                    "default": 1,
+                    "description": "Number of episodes to execute for each evaluation (default: 1).",
+                    "minimum": 1,
+                    "title": "N Eval Episodes",
+                    "type": "integer"
+                },
+                "scenario_time_begin": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "description": "Beginning time of the evaluation scenario (default: None - use the training time range).",
+                    "title": "Scenario Time Begin"
+                },
+                "scenario_time_end": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "description": "Ending time of the evaluation scenario (default: None - use the training time range).",
+                    "title": "Scenario Time End"
+                }
+            },
+            "title": "ConfigEvaluation",
+            "type": "object"
+        },
         "ConfigPaths": {
             "additionalProperties": false,
             "description": "Relative paths and filenames set in the experiment config ``paths`` section.",
@@ -163,6 +211,13 @@
                     "description": "Relative path to model checkpoints within the series results folder.",
                     "format": "path",
                     "title": "Models Relpath",
+                    "type": "string"
+                },
+                "eval_relpath": {
+                    "default": "eval",
+                    "description": "Relative path to evaluation results and the best model within the series results folder\n(prefixed with the run name).",
+                    "format": "path",
+                    "title": "Eval Relpath",
                     "type": "string"
                 },
                 "model_filename": {
@@ -277,6 +332,18 @@
                     "minimum": 1,
                     "title": "Plot Interval",
                     "type": "integer"
+                },
+                "evaluation": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/ConfigEvaluation"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "description": "Settings for evaluating the agent with deterministic actions during learning\n(default: None - no evaluation)."
                 },
                 "scenario_time_begin": {
                     "anyOf": [

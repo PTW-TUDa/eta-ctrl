@@ -42,6 +42,9 @@ class TestRunInfoStringRepresentations:
         assert run_info.net_arch_path == run_info.series_results_path / "net_arch.txt"
         assert run_info.log_output_path == run_info.series_results_path / "my_run_log_output.log"
         assert run_info.models_path == run_info.series_results_path / "models"
+        assert run_info.eval_path == run_info.series_results_path / "my_run_eval"
+        assert run_info.best_model_path == run_info.eval_path / "best_model.zip"
+        assert run_info.best_vec_normalize_path == run_info.eval_path / "vec_normalize.pkl"
 
     def test_run_monitor_path_deprecated(self, run_info: RunInfo):
         with pytest.warns(DeprecationWarning, match="run_monitor_path"):

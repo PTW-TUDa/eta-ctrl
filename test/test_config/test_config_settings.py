@@ -7,6 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from eta_ctrl.config.config import ConfigSettings
+from eta_ctrl.config.config_settings import ConfigEvaluation
 from eta_ctrl.timeseries.scenario_manager import ConfigCsvScenario, CsvScenarioManager
 
 scenario_time_begin = datetime(year=2026, month=1, day=1)
@@ -181,25 +182,94 @@ class TestConfigSettingsScenarioManager:
         assert "scenario_manager" not in config_settings.environment
 
     def test_missing_date(self, config_settings_factory: Callable[..., ConfigSettings]):
-        config_settings = config_settings_factory(scenario_time_end=None)
         msg = "Define scenario_time_begin and scenario_time_end in config [settings] section when using scenarios."
-        with pytest.raises(TypeError, match=re.escape(msg)):
-            config_settings.create_scenario_manager(Path())
+        with pytest.raises(ValidationError, match=re.escape(msg)):
+            config_settings_factory(scenario_time_end=None)
+
+    def test_missing_date_without_scenario_files(self, config_settings_factory: Callable[..., ConfigSettings]):
+        config_settings = config_settings_factory(scenario_files=None, scenario_time_end=None)
+        assert config_settings.scenario_time_end is None
 
     def test_end_date_before(self, config_settings_factory: Callable[..., ConfigSettings]):
-        config_settings = config_settings_factory(scenario_time_end=scenario_time_begin - timedelta(hours=1))
         msg = "scenario_time_begin must be smaller than or equal to scenario_time_end."
-        with pytest.raises(ValueError, match=msg):
-            config_settings.create_scenario_manager(Path())
+        with pytest.raises(ValidationError, match=msg):
+            config_settings_factory(scenario_time_end=scenario_time_begin - timedelta(hours=1))
 
     def test_duration_too_short(self, config_settings_factory: Callable[..., ConfigSettings]):
-        config_settings = config_settings_factory(scenario_time_end=scenario_time_begin + timedelta(minutes=1))
         msg = (
             "Given scenario time range from 2026-01-01 00:00:00 to 2026-01-01 00:01:00 "
             "does not cover the requested duration of 660.0 seconds."
         )
-        with pytest.raises(ValueError, match=msg):
-            config_settings.create_scenario_manager(Path())
+        with pytest.raises(ValidationError, match=msg):
+            config_settings_factory(scenario_time_end=scenario_time_begin + timedelta(minutes=1))
+
+    def test_no_eval_scenario_manager_by_default(self, config_settings_factory: Callable[..., ConfigSettings]):
+        config_settings = config_settings_factory(evaluation={"n_eval_episodes": 2})
+        config_settings.create_scenario_manager(Path())
+        assert config_settings.eval_scenario_manager is None
+
+    def test_eval_scenario_manager(self, config_settings_factory: Callable[..., ConfigSettings]):
+        eval_time_begin = scenario_time_end
+        eval_time_end = eval_time_begin + timedelta(hours=1)
+        config_settings = config_settings_factory(
+            evaluation={"scenario_time_begin": eval_time_begin, "scenario_time_end": eval_time_end}
+        )
+        config_settings.create_scenario_manager(Path())
+
+        eval_scenario_manager = config_settings.eval_scenario_manager
+        assert isinstance(eval_scenario_manager, CsvScenarioManager)
+        assert eval_scenario_manager.start_time == eval_time_begin
+        assert eval_scenario_manager.end_time == eval_time_end
+        # The training scenario manager keeps the training time range
+        assert config_settings.environment["scenario_manager"].start_time == scenario_time_begin
+
+    def test_eval_duration_too_short(self, config_settings_factory: Callable[..., ConfigSettings]):
+        msg = (
+            "Given evaluation scenario time range from 2026-01-01 01:00:00 to 2026-01-01 01:01:00 "
+            "does not cover the requested duration of 660.0 seconds."
+        )
+        with pytest.raises(ValidationError, match=msg):
+            config_settings_factory(
+                evaluation={
+                    "scenario_time_begin": scenario_time_end,
+                    "scenario_time_end": scenario_time_end + timedelta(minutes=1),
+                }
+            )
+
+
+class TestConfigEvaluation:
+    def test_begin_after_end(self):
+        params = {
+            **config["settings"],
+            "evaluation": {
+                "scenario_time_begin": scenario_time_begin,
+                "scenario_time_end": scenario_time_begin - timedelta(hours=1),
+            },
+        }
+        msg = "Evaluation scenario_time_begin must be smaller than or equal to scenario_time_end."
+        with pytest.raises(ValidationError, match=msg):
+            ConfigSettings(**params)
+
+    def test_begin_equal_end(self):
+        evaluation = ConfigEvaluation(scenario_time_begin=scenario_time_begin, scenario_time_end=scenario_time_begin)
+        assert evaluation.scenario_time_begin == evaluation.scenario_time_end
+
+    @pytest.mark.parametrize("key", ["scenario_time_begin", "scenario_time_end"])
+    def test_only_one_time_given(self, key: str):
+        params = {**config["settings"], "evaluation": {key: scenario_time_begin}}
+        msg = "Define both scenario_time_begin and scenario_time_end in config [settings.evaluation] or neither."
+        with pytest.raises(ValidationError, match=re.escape(msg)):
+            ConfigSettings(**params)
+
+    def test_convert_datetime(self):
+        params = {
+            **config["settings"],
+            "evaluation": {"scenario_time_begin": "2026-01-01 00:00", "scenario_time_end": "2026-01-01 01:00"},
+        }
+        config_settings = ConfigSettings(**params)
+        assert config_settings.evaluation is not None
+        assert config_settings.evaluation.scenario_time_begin == scenario_time_begin
+        assert config_settings.evaluation.scenario_time_end == scenario_time_end
 
 
 class TestConfigSettingsFail:

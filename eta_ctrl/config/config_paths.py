@@ -42,6 +42,10 @@ class ConfigPaths(BaseModel):
     models_relpath: Path = Path("models")
     """Relative path to model checkpoints within the series results folder."""
 
+    eval_relpath: Path = Path("eval")
+    """Relative path to evaluation results and the best model within the series results folder
+    (prefixed with the run name)."""
+
     model_filename: Path = Path("model.zip")
     """Filename of the saved ML model."""
 
