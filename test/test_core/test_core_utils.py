@@ -9,7 +9,7 @@ import pytest
 from stable_baselines3.common.running_mean_std import RunningMeanStd
 from stable_baselines3.common.vec_env import DummyVecEnv, VecMonitor, VecNormalize
 
-from eta_ctrl.core_utils import _check_tensorboard_log, initialize_model, load_model, vectorize_environment
+from eta_ctrl.core_utils import _check_tensorboard_log, initialize_agent, load_agent, vectorize_environment
 from test.test_envs.base_test_classes import TestBaseEnv
 
 
@@ -162,55 +162,55 @@ class _AlgoWithKwargs:
         self.kwargs = {"policy": policy, "env": env, **kwargs}
 
 
-class TestInitializeModel:
+class TestInitializeAgent:
     def test_seed_is_passed(self):
-        model = initialize_model(_AlgoWithSeed, "policy", "envs", {"learning_rate": 0.5}, seed=7)
+        agent = initialize_agent(_AlgoWithSeed, "policy", "envs", {"learning_rate": 0.5}, seed=7)
 
-        assert model.kwargs == {"policy": "policy", "env": "envs", "seed": 7, "learning_rate": 0.5}
+        assert agent.kwargs == {"policy": "policy", "env": "envs", "seed": 7, "learning_rate": 0.5}
 
     def test_seed_from_settings_takes_precedence(self):
-        model = initialize_model(_AlgoWithSeed, "policy", "envs", {"seed": 3}, seed=7)
+        agent = initialize_agent(_AlgoWithSeed, "policy", "envs", {"seed": 3}, seed=7)
 
-        assert model.kwargs["seed"] == 3
+        assert agent.kwargs["seed"] == 3
 
     def test_seed_is_dropped_if_not_accepted(self, caplog):
-        model = initialize_model(_AlgoWithoutSeed, "policy", "envs", {}, seed=7)
+        agent = initialize_agent(_AlgoWithoutSeed, "policy", "envs", {}, seed=7)
 
-        assert "seed" not in model.kwargs
+        assert "seed" not in agent.kwargs
         assert "'seed' is not a valid parameter" in caplog.text
 
     def test_seed_is_passed_as_kwarg(self):
-        model = initialize_model(_AlgoWithKwargs, "policy", "envs", {}, seed=7)
+        agent = initialize_agent(_AlgoWithKwargs, "policy", "envs", {}, seed=7)
 
-        assert model.kwargs["seed"] == 7
+        assert agent.kwargs["seed"] == 7
 
     def test_tensorboard_log_is_passed(self, tmp_path):
-        model = initialize_model(_AlgoWithKwargs, "policy", "envs", {}, tensorboard_log=True, log_path=tmp_path)
+        agent = initialize_agent(_AlgoWithKwargs, "policy", "envs", {}, tensorboard_log=True, log_path=tmp_path)
 
-        assert model.kwargs["tensorboard_log"] == str(tmp_path)
+        assert agent.kwargs["tensorboard_log"] == str(tmp_path)
 
     @pytest.mark.parametrize("algo", [_AlgoWithSeed, _AlgoWithoutSeed, _AlgoWithKwargs])
     def test_algo_settings_are_not_mutated(self, algo):
         algo_settings = {"learning_rate": 0.5}
 
-        initialize_model(algo, "policy", "envs", algo_settings, seed=7)
+        initialize_agent(algo, "policy", "envs", algo_settings, seed=7)
 
         assert algo_settings == {"learning_rate": 0.5}
 
 
-class TestLoadModel:
+class TestLoadAgent:
     def test_missing_model_raises(self, tmp_path):
         with pytest.raises(OSError, match="Path not found"):
-            load_model(MagicMock(), "envs", {}, tmp_path / "missing.zip")
+            load_agent(MagicMock(), "envs", {}, tmp_path / "missing.zip")
 
-    def test_existing_model_is_loaded(self, tmp_path):
+    def test_agent_is_loaded_from_existing_model(self, tmp_path):
         model_path = tmp_path / "model.zip"
         model_path.write_bytes(b"model")
         algo = MagicMock()
 
-        model = load_model(algo, "envs", {"learning_rate": 0.5}, model_path, tensorboard_log=True, log_path=tmp_path)
+        agent = load_agent(algo, "envs", {"learning_rate": 0.5}, model_path, tensorboard_log=True, log_path=tmp_path)
 
-        assert model is algo.load.return_value
+        assert agent is algo.load.return_value
         algo.load.assert_called_once_with(model_path, "envs", learning_rate=0.5, tensorboard_log=str(tmp_path))
 
     def test_os_error_while_loading_is_reraised(self, tmp_path):
@@ -220,4 +220,4 @@ class TestLoadModel:
         algo.load.side_effect = OSError(2, "No such file", "inner.pkl")
 
         with pytest.raises(OSError, match=r"Model couldn't be loaded: No such file. Filename: inner.pkl"):
-            load_model(algo, "envs", {}, model_path)
+            load_agent(algo, "envs", {}, model_path)

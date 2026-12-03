@@ -58,19 +58,19 @@ def log_run_config(config: Config, run_info: RunInfo) -> None:
             log.warning("Log file could not be created because of non-serializable input in config.")
 
 
-def log_net_arch(model: BaseAlgorithm, run_info: RunInfo) -> None:
-    """Store network architecture or policy information in a file. This requires for the model to be initialized,
+def log_net_arch(agent: BaseAlgorithm, run_info: RunInfo) -> None:
+    """Store network architecture or policy information in a file. This requires for the agent to be initialized,
     otherwise it will raise a ValueError.
 
-    :param model: The algorithm whose network architecture is stored.
+    :param agent: The agent whose network architecture is stored.
     :param run_info: current RunInfo (which contains paths for the log files).
     :raises: ValueError.
     """
     from .sb3_extensions.policies import NoPolicy  # noqa: PLC0415
 
-    if not run_info.net_arch_path.exists() and hasattr(model, "policy") and model.policy.__class__ is not NoPolicy:
+    if not run_info.net_arch_path.exists() and hasattr(agent, "policy") and agent.policy.__class__ is not NoPolicy:
         with pathlib.Path(run_info.net_arch_path).open("w") as f:
-            f.write(str(model.policy))
+            f.write(str(agent.policy))
 
         log.info(f"Net arch / Policy information store successfully in: {run_info.net_arch_path}.")
     elif run_info.net_arch_path.exists():

@@ -1,4 +1,4 @@
-"""Unit tests for :class:`~eta_ctrl.core.EtaCtrlRun` using a mock model and scripted fake environments."""
+"""Unit tests for :class:`~eta_ctrl.core.EtaCtrlRun` using a mock agent and scripted fake environments."""
 
 import json
 from unittest.mock import MagicMock, Mock, call
@@ -23,11 +23,11 @@ def patch_logging(monkeypatch):
     monkeypatch.setattr(core_module, "log_run_config", MagicMock())
 
 
-def test_str_and_repr(make_run, mock_model):
+def test_str_and_repr(make_run, mock_agent):
     run = make_run()
 
     assert str(run) == "EtaCtrlRun(series='series', name='run')"
-    assert repr(run) == f"EtaCtrlRun(series='series', name='run', model={type(mock_model).__name__})"
+    assert repr(run) == f"EtaCtrlRun(series='series', name='run', agent={type(mock_agent).__name__})"
 
 
 def test_learn_writes_run_info_file(make_run, run_info):
@@ -41,18 +41,18 @@ def test_learn_writes_run_info_file(make_run, run_info):
 
 @pytest.mark.usefixtures("patch_logging")
 class TestLearn:
-    def test_learn_arguments(self, make_run, mock_model, config, run_info):
+    def test_learn_arguments(self, make_run, mock_agent, config, run_info):
         make_run().learn()
 
-        mock_model.learn.assert_called_once()
-        kwargs = mock_model.learn.call_args.kwargs
+        mock_agent.learn.assert_called_once()
+        kwargs = mock_agent.learn.call_args.kwargs
         assert kwargs["total_timesteps"] == config.settings.n_learn_timesteps
         assert kwargs["tb_log_name"] == run_info.name
 
-    def test_checkpoint_callback(self, make_run, mock_model, config, run_info):
+    def test_checkpoint_callback(self, make_run, mock_agent, config, run_info):
         make_run().learn()
 
-        callback = mock_model.learn.call_args.kwargs["callback"]
+        callback = mock_agent.learn.call_args.kwargs["callback"]
         assert isinstance(callback, CallbackList)
         assert len(callback.callbacks) == 1
         checkpoint = callback.callbacks[0]
@@ -61,26 +61,26 @@ class TestLearn:
         assert checkpoint.save_path == str(run_info.models_path)
         assert checkpoint.name_prefix == run_info.name
 
-    def test_user_callbacks_are_appended(self, make_run, mock_model):
+    def test_user_callbacks_are_appended(self, make_run, mock_agent):
         user_callback = _DummyCallback()
         make_run().learn(callbacks=user_callback)
 
-        callbacks = mock_model.learn.call_args.kwargs["callback"].callbacks
+        callbacks = mock_agent.learn.call_args.kwargs["callback"].callbacks
         assert isinstance(callbacks[0], CheckpointCallback)
         assert callbacks[1:] == [user_callback]
 
-    def test_call_order(self, make_run, mock_model, fake_vec_env, config, run_info):
+    def test_call_order(self, make_run, mock_agent, fake_vec_env, config, run_info):
         envs = fake_vec_env()
         manager = Mock()
         manager.attach_mock(envs, "envs")
-        manager.attach_mock(mock_model, "model")
+        manager.attach_mock(mock_agent, "agent")
 
         make_run(environments=envs).learn()
 
-        relevant = [c for c in manager.mock_calls if c[0] in {"envs.seed", "model.learn", "envs.reset", "model.save"}]
-        assert [c[0] for c in relevant] == ["envs.seed", "model.learn", "envs.reset", "model.save"]
+        relevant = [c for c in manager.mock_calls if c[0] in {"envs.seed", "agent.learn", "envs.reset", "agent.save"}]
+        assert [c[0] for c in relevant] == ["envs.seed", "agent.learn", "envs.reset", "agent.save"]
         assert relevant[0] == call.envs.seed(config.settings.seed)
-        assert relevant[3] == call.model.save(run_info.run_model_path)
+        assert relevant[3] == call.agent.save(run_info.run_model_path)
 
     @pytest.mark.parametrize("spec", [VecEnv, VecNormalize])
     def test_normalization_data_is_saved_only_for_vec_normalize(self, make_run, fake_vec_env, run_info, spec):
@@ -92,16 +92,16 @@ class TestLearn:
         else:
             assert not any(c[0] == "save" for c in envs.mock_calls)
 
-    def test_os_error_saves_model_before_error(self, make_run, mock_model, config, run_info):
-        mock_model.learn.side_effect = OSError("disk full")
+    def test_os_error_saves_model_before_error(self, make_run, mock_agent, config, run_info):
+        mock_agent.learn.side_effect = OSError("disk full")
 
         with pytest.raises(OSError, match="disk full"):
             make_run().learn()
 
         expected = run_info.series_results_path / f"{run_info.name}_{config.paths.model_before_error_filename}"
-        mock_model.save.assert_called_once_with(str(expected))
+        mock_agent.save.assert_called_once_with(str(expected))
 
-    def test_reset_error_after_learning_is_wrapped(self, make_run, mock_model, fake_vec_env):
+    def test_reset_error_after_learning_is_wrapped(self, make_run, mock_agent, fake_vec_env):
         envs = fake_vec_env()
         envs.reset.side_effect = ValueError("bad reset")
 
@@ -109,7 +109,7 @@ class TestLearn:
             make_run(environments=envs).learn()
 
         assert isinstance(exc_info.value.__cause__, ValueError)
-        mock_model.save.assert_not_called()
+        mock_agent.save.assert_not_called()
 
 
 @pytest.mark.usefixtures("patch_logging")
@@ -137,14 +137,14 @@ class TestPlay:
         envs.seed.assert_called_once_with(config.settings.seed)
         envs.reset.assert_called_once_with()
 
-    def test_predict_receives_latest_observations(self, make_run, mock_model, fake_vec_env):
+    def test_predict_receives_latest_observations(self, make_run, mock_agent, fake_vec_env):
         envs = fake_vec_env([[False], [True], [True]])
 
         make_run(environments=envs).play()
 
-        observations = [c.kwargs["observation"] for c in mock_model.predict.call_args_list]
+        observations = [c.kwargs["observation"] for c in mock_agent.predict.call_args_list]
         np.testing.assert_array_equal(observations, [[[0.0]], [[1.0]], [[2.0]]])
-        assert all(c.kwargs["deterministic"] is True for c in mock_model.predict.call_args_list)
+        assert all(c.kwargs["deterministic"] is True for c in mock_agent.predict.call_args_list)
 
     @pytest.mark.parametrize(
         ("round_actions", "scale_actions", "predicted", "expected"),
@@ -155,12 +155,12 @@ class TestPlay:
         ],
     )
     def test_action_transformation(
-        self, core_config, make_run, mock_model, fake_vec_env, round_actions, scale_actions, predicted, expected
+        self, core_config, make_run, mock_agent, fake_vec_env, round_actions, scale_actions, predicted, expected
     ):
         config = core_config(
             {"settings": {"round_actions": round_actions, "scale_actions": scale_actions, "n_episodes_play": 1}}
         )
-        mock_model.predict.return_value = (np.array(predicted), None)
+        mock_agent.predict.return_value = (np.array(predicted), None)
         envs = fake_vec_env([[True]])
 
         make_run(config=config, environments=envs).play()

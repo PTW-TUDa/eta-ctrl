@@ -28,15 +28,15 @@ intervals. A *callback* can be anything that is callable and takes an environmen
 
 Instantiating Algorithms
 ------------------------------
-Algorithms / models or agents can be instantiated with the *initialize_model* and *load_model* functions.
-The *initialize_model* function creates a new model from scratch, while the *load_model* function will load an
-existing model from a file created by a *stable_baselines3* algorithm. Both functions will ensure that parameters
+Agents can be instantiated with the *initialize_agent* and *load_agent* functions.
+The *initialize_agent* function creates a new agent from scratch, while the *load_agent* function restores an
+agent from a model file saved by a *stable_baselines3* algorithm. Both functions will ensure that parameters
 passed to the algorithm and that logging output is correctly initialized.
 
-.. autofunction:: eta_ctrl.core_utils::initialize_model
+.. autofunction:: eta_ctrl.core_utils::initialize_agent
     :no-index:
 
-.. autofunction:: eta_ctrl.core_utils::load_model
+.. autofunction:: eta_ctrl.core_utils::load_agent
     :no-index:
 
 Logging information
@@ -54,5 +54,5 @@ Other helpful functions
 -----------------------------
 .. automodule:: eta_ctrl.common
     :members: is_vectorized, is_closed, episode_results_path, episode_name_string
-    :exclude-members: vectorize_environment, CallbackEnvironment, initialize_model, load_model, log_run_info, log_net_arch
+    :exclude-members: vectorize_environment, CallbackEnvironment, initialize_agent, load_agent, log_run_info, log_net_arch
     :no-index:
