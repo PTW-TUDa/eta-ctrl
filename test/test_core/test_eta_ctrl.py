@@ -92,7 +92,7 @@ class TestPrepareRun:
             assert (run.run_info.env_version, run.run_info.env_description) == CoreTestEnv.get_info()
             assert isinstance(run.environments, DummyVecEnv)
             assert run.environments.num_envs == 1
-            assert isinstance(run.model, ConstantAgent)
+            assert isinstance(run.agent, ConstantAgent)
 
     def test_missing_names_default_to_empty_strings(self, ctrl):
         with ctrl.prepare_run() as run:
@@ -113,23 +113,23 @@ class TestPrepareRun:
 
         assert env.n_closed == 1
 
-    def test_environments_are_closed_when_model_creation_fails(self, ctrl, created_envs, monkeypatch):
-        monkeypatch.setattr(EtaCtrl, "prepare_model", MagicMock(side_effect=RuntimeError("no model")))
+    def test_environments_are_closed_when_agent_creation_fails(self, ctrl, created_envs, monkeypatch):
+        monkeypatch.setattr(EtaCtrl, "prepare_agent", MagicMock(side_effect=RuntimeError("no agent")))
 
-        with pytest.raises(RuntimeError, match="no model"), ctrl.prepare_run(series_name="s", run_name="r"):
+        with pytest.raises(RuntimeError, match="no agent"), ctrl.prepare_run(series_name="s", run_name="r"):
             pass
 
         assert created_envs[0].envs[0].n_closed == 1
 
     def test_environment_creation_failure(self, ctrl, monkeypatch, caplog):
         monkeypatch.setattr(EtaCtrl, "_prepare_environments", MagicMock(side_effect=RuntimeError("no envs")))
-        prepare_model = MagicMock()
-        monkeypatch.setattr(EtaCtrl, "prepare_model", prepare_model)
+        prepare_agent = MagicMock()
+        monkeypatch.setattr(EtaCtrl, "prepare_agent", prepare_agent)
 
         with pytest.raises(RuntimeError, match="no envs"), ctrl.prepare_run(series_name="s", run_name="r"):
             pass
 
-        prepare_model.assert_not_called()
+        prepare_agent.assert_not_called()
         assert "Environment initialization failed." in caplog.text
 
     @pytest.mark.parametrize(("training", "reset"), [(True, True), (False, False)])
@@ -165,12 +165,12 @@ class TestPrepareRun:
             assert run.run_info.log_output_path.is_file()
 
     @pytest.mark.parametrize("reset", [True, False])
-    def test_reset_is_forwarded_to_model(self, ctrl, monkeypatch, reset):
-        prepare_model = MagicMock(wraps=ctrl.prepare_model)
-        monkeypatch.setattr(ctrl, "prepare_model", prepare_model)
+    def test_reset_is_forwarded_to_agent(self, ctrl, monkeypatch, reset):
+        prepare_agent = MagicMock(wraps=ctrl.prepare_agent)
+        monkeypatch.setattr(ctrl, "prepare_agent", prepare_agent)
 
         with ctrl.prepare_run(series_name="s", run_name="r", reset=reset) as run:
-            prepare_model.assert_called_once_with(environments=run.environments, run_info=run.run_info, reset=reset)
+            prepare_agent.assert_called_once_with(environments=run.environments, run_info=run.run_info, reset=reset)
 
     def test_config_is_not_mutated(self, make_ctrl, created_envs):
         ctrl = make_ctrl({"settings": {"environment": {"verbose": 1}}})
@@ -186,26 +186,26 @@ class TestPrepareRun:
         assert [envs.envs[0].verbose for envs in created_envs] == [1, 1]
 
 
-class TestPrepareModel:
+class TestPrepareAgent:
     @pytest.fixture
     def run_info(self, ctrl):
         return ctrl._create_run_info("series", "run")
 
     @pytest.fixture
-    def model_functions(self, monkeypatch):
-        initialize_model, load_model = MagicMock(name="initialize_model"), MagicMock(name="load_model")
-        monkeypatch.setattr(core_module, "initialize_model", initialize_model)
-        monkeypatch.setattr(core_module, "load_model", load_model)
-        return initialize_model, load_model
+    def agent_functions(self, monkeypatch):
+        initialize_agent, load_agent = MagicMock(name="initialize_agent"), MagicMock(name="load_agent")
+        monkeypatch.setattr(core_module, "initialize_agent", initialize_agent)
+        monkeypatch.setattr(core_module, "load_agent", load_agent)
+        return initialize_agent, load_agent
 
-    def test_initializes_new_model(self, ctrl, run_info, model_functions):
-        initialize_model, load_model = model_functions
+    def test_initializes_new_agent(self, ctrl, run_info, agent_functions):
+        initialize_agent, load_agent = agent_functions
         envs = MagicMock()
 
-        model = ctrl.prepare_model(environments=envs, run_info=run_info)
+        agent = ctrl.prepare_agent(environments=envs, run_info=run_info)
 
-        assert model is initialize_model.return_value
-        initialize_model.assert_called_once_with(
+        assert agent is initialize_agent.return_value
+        initialize_agent.assert_called_once_with(
             ConstantAgent,
             NoPolicy,
             envs,
@@ -214,17 +214,17 @@ class TestPrepareModel:
             tensorboard_log=False,
             log_path=run_info.series_results_path,
         )
-        load_model.assert_not_called()
+        load_agent.assert_not_called()
 
-    def test_loads_existing_model(self, ctrl, run_info, model_functions):
-        initialize_model, load_model = model_functions
+    def test_loads_agent_from_existing_model(self, ctrl, run_info, agent_functions):
+        initialize_agent, load_agent = agent_functions
         run_info.run_model_path.write_bytes(b"old-model")
         envs = MagicMock()
 
-        model = ctrl.prepare_model(environments=envs, run_info=run_info)
+        agent = ctrl.prepare_agent(environments=envs, run_info=run_info)
 
-        assert model is load_model.return_value
-        load_model.assert_called_once_with(
+        assert agent is load_agent.return_value
+        load_agent.assert_called_once_with(
             ConstantAgent,
             envs,
             ctrl.config.settings.agent,
@@ -232,17 +232,17 @@ class TestPrepareModel:
             tensorboard_log=False,
             log_path=run_info.series_results_path,
         )
-        initialize_model.assert_not_called()
+        initialize_agent.assert_not_called()
 
-    def test_reset_backs_up_existing_model(self, ctrl, run_info, model_functions):
-        initialize_model, load_model = model_functions
+    def test_reset_backs_up_existing_model(self, ctrl, run_info, agent_functions):
+        initialize_agent, load_agent = agent_functions
         model_path = run_info.run_model_path
         model_path.write_bytes(b"old-model")
 
-        ctrl.prepare_model(environments=MagicMock(), run_info=run_info, reset=True)
+        ctrl.prepare_agent(environments=MagicMock(), run_info=run_info, reset=True)
 
-        initialize_model.assert_called_once()
-        load_model.assert_not_called()
+        initialize_agent.assert_called_once()
+        load_agent.assert_not_called()
         assert not model_path.exists()
         backups = backups_of(model_path)
         assert len(backups) == 1
@@ -305,8 +305,8 @@ class TestEndToEnd:
         assert run_info.run_model_path.is_file()
         assert list(run_info.models_path.glob("r_*_steps.zip"))
 
-        load_model = MagicMock(wraps=core_module.load_model)
-        monkeypatch.setattr(core_module, "load_model", load_model)
+        load_agent = MagicMock(wraps=core_module.load_agent)
+        monkeypatch.setattr(core_module, "load_agent", load_agent)
         with ctrl.prepare_run(series_name="s", run_name="r") as run:
-            assert isinstance(run.model, PPO)
-        load_model.assert_called_once()
+            assert isinstance(run.agent, PPO)
+        load_agent.assert_called_once()

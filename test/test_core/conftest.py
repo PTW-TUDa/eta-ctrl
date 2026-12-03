@@ -1,7 +1,7 @@
 """Shared fixtures for the EtaCtrl / EtaCtrlRun / core_utils tests.
 
 The real configuration uses the minimal resources in ``test/resources/core`` (``CoreTestEnv`` and ``ConstantAgent``).
-Unit tests of :class:`~eta_ctrl.core.EtaCtrlRun` use a mock model and scripted fake vectorized environments instead.
+Unit tests of :class:`~eta_ctrl.core.EtaCtrlRun` use a mock agent and scripted fake vectorized environments instead.
 RunInfo, StateConfig and single environments come from the shared factories in test/test_envs/base_test_classes.py.
 """
 
@@ -65,11 +65,11 @@ def run_info(run_info_factory):
 
 
 @pytest.fixture
-def mock_model():
-    model = MagicMock(spec=BaseAlgorithm)
-    model.policy = None
-    model.predict.return_value = (np.array([[0.5]]), None)
-    return model
+def mock_agent():
+    agent = MagicMock(spec=BaseAlgorithm)
+    agent.policy = None
+    agent.predict.return_value = (np.array([[0.5]]), None)
+    return agent
 
 
 @pytest.fixture
@@ -78,7 +78,7 @@ def fake_vec_env():
 
     ``fake_vec_env(dones_script, n_envs=1, spec=VecEnv)`` returns a mock whose ``step`` returns the next entry of
     ``dones_script`` (one bool per environment) as dones. Observations are the step counter, so tests can check which
-    observations are passed to the model.
+    observations are passed to the agent.
     """
 
     def _fake_vec_env(dones_script=(), n_envs=1, spec=VecEnv):
@@ -101,13 +101,13 @@ def fake_vec_env():
 
 
 @pytest.fixture
-def make_run(config, run_info, mock_model, fake_vec_env):
-    """Factory for an EtaCtrlRun with mock model and fake environments; all parts can be replaced."""
+def make_run(config, run_info, mock_agent, fake_vec_env):
+    """Factory for an EtaCtrlRun with mock agent and fake environments; all parts can be replaced."""
 
-    def _make_run(*, config=config, run_info=run_info, model=mock_model, environments=None):
+    def _make_run(*, config=config, run_info=run_info, agent=mock_agent, environments=None):
         if environments is None:
             environments = fake_vec_env()
-        return EtaCtrlRun(config=config, run_info=run_info, model=model, environments=environments)
+        return EtaCtrlRun(config=config, run_info=run_info, agent=agent, environments=environments)
 
     return _make_run
 

@@ -133,7 +133,7 @@ def _check_tensorboard_log(tensorboard_log: bool, log_path: Path | None) -> dict
     return {}
 
 
-def initialize_model(
+def initialize_agent(
     algo: type[BaseAlgorithm],
     policy: type[BasePolicy],
     envs: VecEnv | VecNormalize,
@@ -143,7 +143,7 @@ def initialize_model(
     tensorboard_log: bool = False,
     log_path: Path | None = None,
 ) -> BaseAlgorithm:
-    """Initialize a new model or algorithm.
+    """Initialize a new agent (algorithm).
 
     :param algo: Algorithm to initialize.
     :param policy: The policy that should be used by the algorithm.
@@ -152,9 +152,9 @@ def initialize_model(
     :param seed: Random seed to be used by the algorithm.
     :param tensorboard_log: Flag to enable logging to tensorboard.
     :param log_path: Path for tensorboard log. Online required if logging is true
-    :return: Initialized model.
+    :return: Initialized agent.
     """
-    log.debug(f"Trying to initialize model: {algo.__name__}")
+    log.debug(f"Trying to initialize agent: {algo.__name__}")
 
     # tensorboard logging
     algo_kwargs = _check_tensorboard_log(tensorboard_log, log_path)
@@ -171,11 +171,11 @@ def initialize_model(
             f"'seed' is not a valid parameter for agent {algo.__name__}. This default parameter will be ignored."
         )
 
-    # create model instance
+    # create agent instance
     return algo(policy=policy, env=envs, **algo_settings, **algo_kwargs)  # type: ignore[arg-type]
 
 
-def load_model(
+def load_agent(
     algo: type[BaseAlgorithm],
     envs: VecEnv | VecNormalize,
     algo_settings: AlgoSettings,
@@ -184,17 +184,17 @@ def load_model(
     tensorboard_log: bool = False,
     log_path: Path | None = None,
 ) -> BaseAlgorithm:
-    """Load an existing model.
+    """Load an existing agent from its saved model file.
 
-    :param algo: Algorithm type of the model to be loaded.
+    :param algo: Algorithm type of the agent to be loaded.
     :param envs: The environment which the algorithm operates on.
     :param algo_settings: Additional settings for the algorithm.
-    :param model_path: Path to load the model from.
+    :param model_path: Path to the model file to load the agent from.
     :param tensorboard_log: Flag to enable logging to tensorboard.
     :param log_path: Path for tensorboard log. Online required if logging is true
-    :return: Initialized model.
+    :return: Loaded agent.
     """
-    log.debug(f"Trying to load existing model: {model_path}")
+    log.debug(f"Trying to load existing agent from model file: {model_path}")
     _model_path = model_path if isinstance(model_path, pathlib.Path) else pathlib.Path(model_path)
 
     if not _model_path.exists():
@@ -205,10 +205,10 @@ def load_model(
     algo_kwargs = _check_tensorboard_log(tensorboard_log, log_path)
 
     try:
-        model = algo.load(_model_path, envs, **algo_settings, **algo_kwargs)  # type: ignore[arg-type]
-        log.debug("Model loaded successfully.")
+        agent = algo.load(_model_path, envs, **algo_settings, **algo_kwargs)  # type: ignore[arg-type]
+        log.debug("Agent loaded successfully.")
     except OSError as e:
         msg = f"Model couldn't be loaded: {e.strerror}. Filename: {e.filename}"
         raise OSError(msg) from e
 
-    return model
+    return agent

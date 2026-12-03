@@ -18,8 +18,8 @@ from eta_ctrl.config import Config, RunInfo
 from eta_ctrl.util.io_utils import backup_file
 
 from .core_utils import (
-    initialize_model,
-    load_model,
+    initialize_agent,
+    load_agent,
     vectorize_environment,
 )
 
@@ -110,11 +110,11 @@ class EtaCtrl:
             self.prepare_eval_environments(run_info=run_info, training=training) as eval_environments,
             self.prepare_environments(run_info=run_info, training=training, reset=reset) as environments,
         ):
-            model = self.prepare_model(environments=environments, run_info=run_info, reset=reset)
+            agent = self.prepare_agent(environments=environments, run_info=run_info, reset=reset)
             yield EtaCtrlRun(
                 config=self.config,
                 run_info=run_info,
-                model=model,
+                agent=agent,
                 environments=environments,
                 eval_environments=eval_environments,
             )
@@ -143,17 +143,17 @@ class EtaCtrl:
 
         return run_info
 
-    def prepare_model(
+    def prepare_agent(
         self, *, environments: VecEnv | VecNormalize, run_info: RunInfo, reset: bool = False
     ) -> BaseAlgorithm:
-        """Check for an existing model and load it or back it up and create a new model.
+        """Check for an existing model file and load the agent from it, or back it up and create a new agent.
 
-        :param environments: Vectorized environments the model should be attached to.
-        :param run_info: Run info of the run the model belongs to.
-        :param reset: Flag to determine whether an existing model should be reset. If true, an existing model file is
-                      renamed to a timestamped ``.bak`` file (see :func:`~eta_ctrl.util.io_utils.backup_file`) and a new
-                      model is initialized.
-        :return: Loaded or newly initialized model.
+        :param environments: Vectorized environments the agent should be attached to.
+        :param run_info: Run info of the run the agent belongs to.
+        :param reset: Flag to determine whether an existing model file should be reset. If true, an existing model file
+                      is renamed to a timestamped ``.bak`` file (see :func:`~eta_ctrl.util.io_utils.backup_file`) and a
+                      new agent is initialized.
+        :return: Loaded or newly initialized agent.
         """
         model_path = run_info.run_model_path
         if model_path.is_file() and reset:
@@ -162,7 +162,7 @@ class EtaCtrl:
         elif model_path.is_file():
             log.info(f"Existing model detected: {model_path}. Loading model.")
 
-            return load_model(
+            return load_agent(
                 self.config.setup.agent_class,
                 environments,
                 self.config.settings.agent,
@@ -171,8 +171,8 @@ class EtaCtrl:
                 log_path=run_info.series_results_path,
             )
 
-        # Initialize the model if it wasn't loaded from a file
-        return initialize_model(
+        # Initialize the agent if it wasn't loaded from a file
+        return initialize_agent(
             self.config.setup.agent_class,
             self.config.setup.policy_class,
             environments,
@@ -320,9 +320,9 @@ class EtaCtrl:
                       learning is continued from it (along with any stored normalization data). If true, the existing
                       run model and, if normalization wrappers are enabled, the normalization data are renamed to
                       timestamped ``.bak`` files and learning starts from scratch.
-        :param callbacks: Provide additional callbacks to send to the model.learn() call.
+        :param callbacks: Provide additional callbacks to send to the agent.learn() call.
         """
-        # For non-learning agents: Skip before environments and models are set up
+        # For non-learning agents: Skip before environments and agent are set up
         agent_class = self.config.setup.agent_class
         if issubclass(agent_class, NonLearningAgent):
             log.error(f"Agent {agent_class.__name__} does not support learning, skipping learn(). Use play() instead.")
@@ -354,7 +354,7 @@ class EtaCtrlRun:
 
     :param config: Configuration of the experiment this run belongs to.
     :param run_info: Run info (identity and paths) of this run.
-    :param model: Agent to execute the run with.
+    :param agent: Agent to execute the run with.
     :param environments: Vectorized environments to execute the run in.
     :param eval_environments: Vectorized environments to evaluate the agent in during learning (optional).
     """
@@ -363,7 +363,7 @@ class EtaCtrlRun:
         self,
         config: Config,
         run_info: RunInfo,
-        model: BaseAlgorithm,
+        agent: BaseAlgorithm,
         environments: VecEnv | VecNormalize,
         eval_environments: VecEnv | VecNormalize | None = None,
     ) -> None:
@@ -372,7 +372,7 @@ class EtaCtrlRun:
         #: Run info (identity and paths) of this run.
         self.run_info = run_info
         #: Agent executing this run.
-        self.model = model
+        self.agent = agent
         #: Vectorized environments of this run.
         self.environments = environments
         #: Vectorized environments for evaluation during learning (None if evaluation is disabled).
@@ -386,16 +386,16 @@ class EtaCtrlRun:
         """Developer-friendly string representation of EtaCtrlRun."""
         return (
             f"EtaCtrlRun(series='{self.run_info.series}', name='{self.run_info.name}', "
-            f"model={type(self.model).__name__})"
+            f"agent={type(self.agent).__name__})"
         )
 
     def learn(self, callbacks: MaybeCallback = None) -> None:
         """Start the learning job for the agent of this run.
 
-        :param callbacks: Provide additional callbacks to send to the model.learn() call.
+        :param callbacks: Provide additional callbacks to send to the agent.learn() call.
         """
-        # Log some information about the model and configuration
-        log_net_arch(self.model, self.run_info)
+        # Log some information about the agent and configuration
+        log_net_arch(self.agent, self.run_info)
         log_run_config(self.config, self.run_info)
 
         # Total training length and checkpoint interval are derived from the settings.
@@ -423,7 +423,7 @@ class EtaCtrlRun:
         # The experiments are reset before the learning phase begins, start learning
         log.info("Start learning process of agent in environment.")
         try:
-            self.model.learn(
+            self.agent.learn(
                 total_timesteps=total_timesteps,
                 callback=callback_learn,
                 tb_log_name=self.run_info.name,
@@ -435,7 +435,7 @@ class EtaCtrlRun:
                 / f"{self.run_info.name}_{self.config.paths.model_before_error_filename}"
             )
             log.info(f"Saving model to file: {filename}.")
-            self.model.save(filename)
+            self.agent.save(filename)
             raise
 
         try:
@@ -476,13 +476,13 @@ class EtaCtrlRun:
             log_path=str(self.run_info.eval_path),
             best_model_save_path=str(self.run_info.eval_path),
             deterministic=True,
-            verbose=self.model.verbose,
+            verbose=self.agent.verbose,
         )
 
     def _save_model(self) -> None:
-        """Save the model and, if the environments are normalized, the normalization data."""
+        """Save the agent's model file and, if the environments are normalized, the normalization data."""
         log.debug(f"Saving model to file: {self.run_info.run_model_path}.")
-        self.model.save(self.run_info.run_model_path)
+        self.agent.save(self.run_info.run_model_path)
 
         from stable_baselines3.common.vec_env import VecNormalize  # noqa: PLC0415
 
@@ -492,8 +492,8 @@ class EtaCtrlRun:
 
     def play(self) -> None:
         """Play with the agent of this run in its environments."""
-        # Log some information about the model and configuration
-        log_net_arch(self.model, self.run_info)
+        # Log some information about the agent and configuration
+        log_net_arch(self.agent, self.run_info)
         log_run_config(self.config, self.run_info)
 
         n_episodes_stop = self.config.settings.n_episodes_play
@@ -533,7 +533,7 @@ class EtaCtrlRun:
     ) -> tuple[VecEnvObs, np.ndarray]:
         # set policy prediction to deterministic for playing; type: ignore
         # Type ignored because typing in eta_ctrl is bad
-        action, _ = self.model.predict(observation=observations, deterministic=True)  # type: ignore[arg-type]
+        action, _ = self.agent.predict(observation=observations, deterministic=True)  # type: ignore[arg-type]
         # Round and scale actions if required
         if _round_actions is not None:
             action = np.round(action * _scale_actions, _round_actions)
