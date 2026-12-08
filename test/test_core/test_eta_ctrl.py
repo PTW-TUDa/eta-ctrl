@@ -74,7 +74,16 @@ class TestConstruction:
 
     def test_str_and_repr(self, ctrl, core_resources_path):
         assert str(ctrl) == f"EtaCtrl(config='{CONFIG_NAME}', env=CoreTestEnv, agent=ConstantAgent)"
-        assert repr(ctrl) == f"EtaCtrl(config_name='{CONFIG_NAME}', root_path='{core_resources_path}')"
+        assert repr(ctrl) == (
+            f"EtaCtrl(config_name='{CONFIG_NAME}', root_path='{core_resources_path}', n_envs=1, evaluation=False)"
+        )
+
+    def test_repr_with_evaluation(self, make_ctrl, core_resources_path):
+        ctrl = make_ctrl({"settings": {"n_environments": 2, "evaluation": {}}})
+
+        assert repr(ctrl) == (
+            f"EtaCtrl(config_name='{CONFIG_NAME}', root_path='{core_resources_path}', n_envs=2, evaluation=True)"
+        )
 
 
 class TestPrepareRun:

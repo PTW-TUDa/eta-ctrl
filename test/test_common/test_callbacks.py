@@ -2,6 +2,7 @@ import pytest
 from stable_baselines3.common.callbacks import BaseCallback, CallbackList
 
 from eta_ctrl.common.callbacks import CallbackEnvironment, merge_callbacks
+from eta_ctrl.common.sb3_extensions.callbacks import SaveVecNormalizeCallback
 
 
 class _DummyCallback(BaseCallback):
@@ -17,6 +18,19 @@ class TestCallbackEnvironmentStringRepresentations:
 
     def test_repr(self):
         assert repr(CallbackEnvironment(plot_interval=10)) == "CallbackEnvironment(plot_interval=10)"
+
+
+class TestSaveVecNormalizeCallbackStringRepresentations:
+    """Tests for SaveVecNormalizeCallback.__str__ and __repr__."""
+
+    def test_str(self, tmp_path):
+        path = tmp_path / "vec_normalize.pkl"
+        assert str(SaveVecNormalizeCallback(save_path=path)) == f"SaveVecNormalizeCallback(saving to '{path}')"
+
+    def test_repr(self, tmp_path):
+        path = tmp_path / "vec_normalize.pkl"
+        expected = f"SaveVecNormalizeCallback(save_path='{path}', verbose=1)"
+        assert repr(SaveVecNormalizeCallback(save_path=path, verbose=1)) == expected
 
 
 class TestMergeCallbacks:
