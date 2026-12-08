@@ -48,10 +48,6 @@ Environment
   - **`PyomoSimEnv`**: Extends `BaseEnv` for environments using a pyomo model for simulation.
   - **`SimEnv`**: Extends `BaseEnv` for environments using FMU-based simulations.
 
-- **Vectorization**:
-
-  - **`NoVecEnv`**: Custom vectorizer for environments that handle multithreading internally.
-
 Simulation
 ==========================
 
