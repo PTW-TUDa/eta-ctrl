@@ -162,6 +162,22 @@ properties. Series and run names must not contain path separators.
 - Ruff, mypy, and pytest pass locally (or deviations documented).
 - Docs/examples updated when public behavior changes.
 
+## GitLab (`glab`)
+- Use the `glab` CLI for GitLab operations (issues, merge requests, labels, milestones, pipelines).
+- Only operate on the current project (the `origin` remote, `eta-fabrik/public/eta-ctrl`). Do not pass `--repo`/`-R`
+  for other projects and do not touch groups or other repositories.
+- Mark everything an agent creates or changes in GitLab (MR descriptions, issues, comments) as made by the agent,
+  naming it (e.g. end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)` when Claude made it).
+  Commits made by an agent carry a matching `Co-Authored-By:` trailer.
+- MRs target `development` and use the template in `.gitlab/merge_request_templates/default.md`.
+- Use labels and link milestones where appropriate. Check what exists with `glab label list` and
+  `glab api "projects/:id/milestones?state=active"`; do not create new labels or milestones without asking.
+  - Type: `priority :: bug`, `priority :: documentation`, `priority :: new feature`, `priority :: refactoring`,
+    `priority::testing`.
+  - Status: `status :: in progress` while work is ongoing, `status :: review` when an MR is ready for review.
+  - Set them with `--label "..."` and `--milestone "<title>"` on `glab mr create` / `glab issue create`, or with
+    `glab mr update`.
+
 ## Agent Operating Rules
 - Ask before:
   - Introducing breaking API changes.
