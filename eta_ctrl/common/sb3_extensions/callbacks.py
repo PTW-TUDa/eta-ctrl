@@ -24,6 +24,14 @@ class SaveVecNormalizeCallback(BaseCallback):
         super().__init__(verbose=verbose)
         self.save_path = save_path
 
+    def __str__(self) -> str:
+        """Human-readable string representation of SaveVecNormalizeCallback."""
+        return f"{type(self).__name__}(saving to '{self.save_path}')"
+
+    def __repr__(self) -> str:
+        """Developer-friendly string representation of SaveVecNormalizeCallback."""
+        return f"{type(self).__name__}(save_path='{self.save_path}', verbose={self.verbose})"
+
     def _on_step(self) -> bool:
         vec_normalize = self.model.get_vec_normalize_env()
         if vec_normalize is not None:

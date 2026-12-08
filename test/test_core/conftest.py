@@ -104,10 +104,16 @@ def fake_vec_env():
 def make_run(config, run_info, mock_agent, fake_vec_env):
     """Factory for an EtaCtrlRun with mock agent and fake environments; all parts can be replaced."""
 
-    def _make_run(*, config=config, run_info=run_info, agent=mock_agent, environments=None):
+    def _make_run(*, config=config, run_info=run_info, agent=mock_agent, environments=None, eval_environments=None):
         if environments is None:
             environments = fake_vec_env()
-        return EtaCtrlRun(config=config, run_info=run_info, agent=agent, environments=environments)
+        return EtaCtrlRun(
+            config=config,
+            run_info=run_info,
+            agent=agent,
+            environments=environments,
+            eval_environments=eval_environments,
+        )
 
     return _make_run
 

@@ -73,7 +73,11 @@ class EtaCtrl:
 
     def __repr__(self) -> str:
         """Developer-friendly string representation of EtaCtrl."""
-        return f"EtaCtrl(config_name='{self.config.config_name}', root_path='{self.config.root_path}')"
+        settings = self.config.settings
+        return (
+            f"EtaCtrl(config_name='{self.config.config_name}', root_path='{self.config.root_path}', "
+            f"n_envs={settings.n_environments}, evaluation={settings.evaluation is not None})"
+        )
 
     @contextmanager
     def prepare_run(
@@ -380,13 +384,20 @@ class EtaCtrlRun:
 
     def __str__(self) -> str:
         """Human-readable string representation of EtaCtrlRun."""
-        return f"EtaCtrlRun(series='{self.run_info.series}', name='{self.run_info.name}')"
+        return (
+            f"EtaCtrlRun(series='{self.run_info.series}', name='{self.run_info.name}', "
+            f"{type(self.agent).__name__} on {self.environments.num_envs} environment(s))"
+        )
 
     def __repr__(self) -> str:
         """Developer-friendly string representation of EtaCtrlRun."""
+        from stable_baselines3.common.vec_env import VecNormalize  # noqa: PLC0415
+
+        eval_n_envs = None if self.eval_environments is None else self.eval_environments.num_envs
         return (
             f"EtaCtrlRun(series='{self.run_info.series}', name='{self.run_info.name}', "
-            f"agent={type(self.agent).__name__})"
+            f"agent={type(self.agent).__name__}, n_envs={self.environments.num_envs}, "
+            f"normalized={isinstance(self.environments, VecNormalize)}, eval_n_envs={eval_n_envs})"
         )
 
     def learn(self, callbacks: MaybeCallback = None) -> None:

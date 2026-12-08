@@ -25,9 +25,25 @@ def patch_logging(monkeypatch):
 
 def test_str_and_repr(make_run, mock_agent):
     run = make_run()
+    agent_name = type(mock_agent).__name__
 
-    assert str(run) == "EtaCtrlRun(series='series', name='run')"
-    assert repr(run) == f"EtaCtrlRun(series='series', name='run', agent={type(mock_agent).__name__})"
+    assert str(run) == f"EtaCtrlRun(series='series', name='run', {agent_name} on 1 environment(s))"
+    assert repr(run) == (
+        f"EtaCtrlRun(series='series', name='run', agent={agent_name}, n_envs=1, normalized=False, eval_n_envs=None)"
+    )
+
+
+def test_str_and_repr_normalized_with_evaluation(make_run, mock_agent, fake_vec_env):
+    run = make_run(
+        environments=fake_vec_env(n_envs=4, spec=VecNormalize),
+        eval_environments=fake_vec_env(n_envs=2),
+    )
+    agent_name = type(mock_agent).__name__
+
+    assert str(run) == f"EtaCtrlRun(series='series', name='run', {agent_name} on 4 environment(s))"
+    assert repr(run) == (
+        f"EtaCtrlRun(series='series', name='run', agent={agent_name}, n_envs=4, normalized=True, eval_n_envs=2)"
+    )
 
 
 def test_learn_writes_run_info_file(make_run, run_info):

@@ -71,7 +71,7 @@ class NonLearningAgent(BaseAlgorithm, abc.ABC):
 
     def __repr__(self) -> str:
         return (
-            f"{type(self).__name__}(num_envs={self.get_env().num_envs}, "
+            f"{type(self).__name__}(num_envs={self.n_envs}, "
             f"observation_space={self.observation_space}, action_space={self.action_space})"
         )
 
