@@ -30,7 +30,7 @@ class ConfigPaths(BaseModel):
     state_file_relpath: Path | None = None
     """Relative path to the state_config file (default: [environment_classname]_state_config).
     The method :py:meth:`~eta_ctrl.envs.StateConfig.from_file` will first try at the root path,
-    then search in the /environment folder if not successful.
+    then search in the environments/ folder if not successful.
     """
 
     results_relpath: Path = Path("results")

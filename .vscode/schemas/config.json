@@ -189,7 +189,7 @@
                         }
                     ],
                     "default": null,
-                    "description": "Relative path to the state_config file (default: [environment_classname]_state_config).\nThe method :py:meth:`~eta_ctrl.envs.StateConfig.from_file` will first try at the root path,\nthen search in the /environment folder if not successful.",
+                    "description": "Relative path to the state_config file (default: [environment_classname]_state_config).\nThe method :py:meth:`~eta_ctrl.envs.StateConfig.from_file` will first try at the root path,\nthen search in the environments/ folder if not successful.",
                     "title": "State File Relpath"
                 },
                 "results_relpath": {
