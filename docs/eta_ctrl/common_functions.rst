@@ -15,6 +15,14 @@ environments with normalization wrappers and monitoring wrappers if required.
 .. autofunction:: eta_ctrl.core_utils::vectorize_environment
     :no-index:
 
+The vectorizer is set with ``vectorizer_import`` in the ``[setup]`` section of the config file. Use
+stable_baselines3's ``DummyVecEnv`` (default) or ``SubprocVecEnv``.
+
+.. note::
+    The custom vectorizer ``eta_ctrl.envs.NoVecEnv`` has been removed. Configs that still set
+    ``vectorizer_import = "eta_ctrl.envs.NoVecEnv"`` fail to load; replace it with
+    ``"stable_baselines3.common.vec_env.DummyVecEnv"`` or ``"stable_baselines3.common.vec_env.SubprocVecEnv"``.
+
 The *vectorize_environment* function will automatically add a callback function as a parameter during
 environment instantiation. The callback should be called by the environment after each episode and
 after each step. It will create logging output depending on the configuration.

@@ -11,7 +11,6 @@ from .state import (
 
 if TYPE_CHECKING:
     from .live_env import LiveEnv as LiveEnv
-    from .no_vec_env import NoVecEnv as NoVecEnv
     from .pyomo_sim_env import PyomoSimEnv as PyomoSimEnv
 
 
@@ -20,10 +19,6 @@ def __getattr__(name: str) -> object:
         from .live_env import LiveEnv  # noqa: PLC0415
 
         return LiveEnv
-    if name == "NoVecEnv":
-        from .no_vec_env import NoVecEnv  # noqa: PLC0415
-
-        return NoVecEnv
     if name == "PyomoSimEnv":
         from .pyomo_sim_env import PyomoSimEnv  # noqa: PLC0415
 

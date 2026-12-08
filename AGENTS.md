@@ -71,7 +71,7 @@ Experiments are driven by `EtaCtrl` (`eta_ctrl/core.py`), which takes a `Config`
   `get_observations()`. Required class attributes: `version` and `description`.
 - `SimEnv` (FMU through `simulators/fmu.py`, needs `fmu_name`), `PyomoSimEnv` (steps a `PyomoModel` by evaluating
   Expressions without a solver, needs `model_import`, only `sim_steps_per_sample == 1`), `LiveEnv` (real systems via
-  `eta-nexus`, needs `config_name`). `NoVecEnv` is a vectorizer that hands all action sets to one environment.
+  `eta-nexus`, needs `config_name`).
 - `StateConfig` / `StateVar` (`state.py`) define the action and observation spaces, the mapping to external
   (FMU/live) ids, scenario columns with scaling, abort conditions, and which variables go to the state log. String
   bounds such as `"-max_torque"` refer to `[state_parameters]` in the state config file.
@@ -145,7 +145,7 @@ properties. Series and run names must not contain path separators.
   - Reuse existing helpers/utilities before introducing new abstractions.
   - Fail with clear exceptions for invalid configuration/state.
   - Keep side effects explicit.
-  - Keep heavy/optional imports lazy: `LiveEnv`, `PyomoSimEnv`, `NoVecEnv` and SB3 extensions are loaded via
+  - Keep heavy/optional imports lazy: `LiveEnv`, `PyomoSimEnv` and SB3 extensions are loaded via
     module-level `__getattr__` in the package `__init__.py` files, and SB3 is often imported inside functions
     (`# noqa: PLC0415`). `test_lazy_imports.py` tests enforce this.
   - Re-export with `from .x import Y as Y` in `__init__.py` files.

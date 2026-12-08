@@ -11,10 +11,10 @@ class TestEnvsLazyImports:
         assert cls is not None
         assert cls.__name__ == "LiveEnv"
 
-    def test_no_vec_env_is_accessible(self) -> None:
-        cls = envs_module.NoVecEnv
+    def test_pyomo_sim_env_is_accessible(self) -> None:
+        cls = envs_module.PyomoSimEnv
         assert cls is not None
-        assert cls.__name__ == "NoVecEnv"
+        assert cls.__name__ == "PyomoSimEnv"
 
     def test_unknown_attribute_raises_attribute_error(self) -> None:
         with pytest.raises(AttributeError, match=r"module 'eta_ctrl\.envs' has no attribute 'NonExistent'"):
